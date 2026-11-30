@@ -1,17 +1,18 @@
 import { useState, useEffect, useRef } from 'react'
 
 export default function StepTransition({ stepKey, direction, children }) {
-  const [display, setDisplay] = useState(children)
   const [animClass, setAnimClass] = useState('translate-x-0 opacity-100')
   const isFirstRender = useRef(true)
   const prevStepKey = useRef(stepKey)
 
-  // Always show latest children when stepKey hasn't changed (e.g. error updates)
-  useEffect(() => {
-    if (prevStepKey.current === stepKey) {
-      setDisplay(children)
-    }
-  }, [children, stepKey])
+  // Mientras el paso no cambia se pintan los hijos actuales en el mismo render.
+  // Antes se copiaban a `display` en un efecto (un render tarde): el input
+  // controlado recibía primero el valor viejo y luego el nuevo, y el cursor
+  // saltaba al final al editar a mitad del campo. Durante la salida se sigue
+  // pintando la última versión del paso anterior (`lastSettled`).
+  const settled = prevStepKey.current === stepKey
+  const lastSettled = useRef(children)
+  if (settled) lastSettled.current = children
 
   useEffect(() => {
     if (isFirstRender.current) {
@@ -27,7 +28,6 @@ export default function StepTransition({ stepKey, direction, children }) {
     setAnimClass(exitClass)
 
     const timer1 = setTimeout(() => {
-      setDisplay(children)
       prevStepKey.current = stepKey
       // Position new content offscreen on the opposite side
       const enterFrom = direction === 'forward'
@@ -50,7 +50,7 @@ export default function StepTransition({ stepKey, direction, children }) {
     <div
       className={`transform transition-[transform,opacity] duration-300 ease-out ${animClass}`}
     >
-      {display}
+      {settled ? children : lastSettled.current}
     </div>
   )
 }
