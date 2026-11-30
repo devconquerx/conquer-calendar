@@ -65,7 +65,7 @@ export default function LandingForm({ program, region, formConfig, school, theme
   const phoneHoneypotRef = useRef(null)
   const dropdownRef = useRef(null)
   const searchInputRef = useRef(null)
-  const { eventId, journeyId, pixelCookies, buildFullPayload } = useTracking()
+  const { eventId, journeyId, leerPixelCookies, buildFullPayload } = useTracking()
   const { countryCode: geoCountryCode, loading: geoLoading } = useGeoLocation()
 
   // `themeOverride` llega cuando la página fuerza una variante de diseño (hoy:
@@ -316,14 +316,15 @@ export default function LandingForm({ program, region, formConfig, school, theme
     registerLead(body)
 
     // Dispara el evento Lead en todas las plataformas
+    const cookiesPixel = leerPixelCookies()
     fireAllLead({
       eventId, journeyId,
       email: trimmedEmail,
       phone: phoneData,
       name: trimmedName,
       schoolSlug: school?.slug,
-      fbp: pixelCookies._fbp || '',
-      fbc: pixelCookies._fbc || '',
+      fbp: cookiesPixel._fbp,
+      fbc: cookiesPixel._fbc,
     })
 
     await new Promise((resolve) => setTimeout(resolve, 300))

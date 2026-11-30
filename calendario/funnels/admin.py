@@ -10,7 +10,7 @@ from django.utils.safestring import mark_safe
 from django_json_widget.widgets import JSONEditorWidget
 
 from . import contenido
-from .models import ContenidoDeEvento, FunnelForm, FunnelScoring, Prellamada
+from .models import ContenidoDeEvento, FunnelForm, FunnelScoring, Prellamada, SondaPixelDiaria
 from .views import stepform_url
 
 
@@ -374,3 +374,19 @@ class ContenidoDeEventoAdmin(admin.ModelAdmin):
             request,
             f'{actualizadas} página(s) vuelven a servir los textos con los que se migraron.',
         )
+
+
+@admin.register(SondaPixelDiaria)
+class SondaPixelDiariaAdmin(admin.ModelAdmin):
+    """Solo lectura: lo escribe la sonda del píxel (`sonda-pixel.js`)."""
+
+    list_display = ('fecha', 'escuela', 'etapa', 'navegador', 'consentimiento', 'permanencia',
+                    'gtm', 'pixel', 'pageview', 'fbp', 'visitas')
+    list_filter = ('fecha', 'escuela', 'etapa', 'navegador', 'consentimiento', 'pixel', 'pageview')
+    date_hierarchy = 'fecha'
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False

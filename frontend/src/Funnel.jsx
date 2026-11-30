@@ -289,6 +289,7 @@ export default function Funnel({ slug, escuela: escuelaProp = '', confirmationUr
     try {
       const result = await postResolver(slug, finalRespuestas, buildPreSchedulePayload())
       // Dispara el evento Lead en todas las plataformas (Meta/Google/GA4/TikTok)
+      const cookiesPixel = tracking.leerPixelCookies()
       fireAllLead({
         eventId: tracking.eventId,
         journeyId: tracking.journeyId,
@@ -296,8 +297,8 @@ export default function Funnel({ slug, escuela: escuelaProp = '', confirmationUr
         phone: finalRespuestas.phone || '',
         name: finalRespuestas.name || '',
         schoolSlug: escuelaProp || escuela,
-        fbp: tracking.pixelCookies._fbp || '',
-        fbc: tracking.pixelCookies._fbc || '',
+        fbp: cookiesPixel._fbp,
+        fbc: cookiesPixel._fbc,
       })
       const calendlyBody = {
         lead_name: result.prefill?.nombre || finalRespuestas.name || '',

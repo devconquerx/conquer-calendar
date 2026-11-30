@@ -15,7 +15,23 @@ export default function TrackingProvider({ children }) {
   const [prellamadaUuid] = useState(() => getOrCreatePrellamadaUuid())
   const [utmParams] = useState(() => getUtmParams())
   const [clickIds] = useState(() => getClickIds())
+  // Lectura al montar: crea `_fbc` a partir del `fbclid` de la URL cuanto antes.
+  // NO sirve como valor final de `_fbp`: esa cookie la pone el píxel de Meta
+  // cuando GTM carga, y GTM se difiere al primer gesto o a ~3,5 s de reposo
+  // (`_sgtm_head.html`), así que al montar casi nunca existe todavía. Leída
+  // aquí, un visitante nuevo mandaba siempre `_fbp` vacío (solo lo traía quien
+  // ya tenía la cookie de otra visita).
   const [pixelCookies] = useState(() => getPixelCookies())
+  // Lectura en el momento de usarla (envío del formulario): lo que haya ahora
+  // en las cookies, y lo del montaje como respaldo.
+  const leerPixelCookies = useCallback(() => {
+    const ahora = getPixelCookies()
+    return {
+      _fbc: ahora._fbc || pixelCookies._fbc || '',
+      _fbp: ahora._fbp || pixelCookies._fbp || '',
+      _ttp: ahora._ttp || pixelCookies._ttp || '',
+    }
+  }, [pixelCookies])
   // IPv6 del visitante. Django solo ve la IPv4 que le pasa Cloudflare, así que
   // hay que preguntarla desde el cliente igual que hacía conquerx-funnels-new
   // (`api64.ipify.org`, quedándose con la respuesta solo si trae ':', porque el
@@ -53,10 +69,10 @@ export default function TrackingProvider({ children }) {
         uuid: prellamadaUuid,
         utmParams,
         clickIds,
-        pixelCookies,
+        pixelCookies: leerPixelCookies(),
         ipv6,
       }),
-    [eventId, journeyId, prellamadaUuid, utmParams, clickIds, pixelCookies, ipv6]
+    [eventId, journeyId, prellamadaUuid, utmParams, clickIds, leerPixelCookies, ipv6]
   )
 
   const value = useMemo(
@@ -67,11 +83,12 @@ export default function TrackingProvider({ children }) {
       utmParams,
       clickIds,
       pixelCookies,
+      leerPixelCookies,
       generateNewEventId,
       generateScheduleEventId,
       buildFullPayload,
     }),
-    [eventId, journeyId, prellamadaUuid, utmParams, clickIds, pixelCookies, generateNewEventId, buildFullPayload]
+    [eventId, journeyId, prellamadaUuid, utmParams, clickIds, pixelCookies, leerPixelCookies, generateNewEventId, buildFullPayload]
   )
 
   return <TrackingContext.Provider value={value}>{children}</TrackingContext.Provider>

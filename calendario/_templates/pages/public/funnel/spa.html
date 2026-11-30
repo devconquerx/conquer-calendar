@@ -31,6 +31,12 @@
 
   {% include '_includes/_consentimiento.html' %}
 {% include '_includes/_sgtm_head.html' %}
+  {% comment %}
+    Sonda del píxel de Meta: cuenta, por navegador, en cuántas visitas llega a
+    cargar y a mandar el PageView (ver funnels.models.SondaPixelDiaria). Solo
+    donde hay contenedor de GTM, que es lo que mide.
+  {% endcomment %}
+  {% if gtm.id %}<script src="{% static 'js/sonda-pixel.js' %}" defer></script>{% endif %}
 
   {% comment %}
     Origen canónico del calendario: el bundle antepone esto a sus requests de

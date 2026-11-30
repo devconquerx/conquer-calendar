@@ -46,6 +46,20 @@ async function enviar(container, { nombre = 'Ana', email = 'ana@ejemplo.com' } =
 }
 
 describe('formulario de la landing', () => {
+  /* El píxel de Meta pone `_fbp` cuando GTM carga, que es después de montar
+     (GTM va diferido). Si el formulario lo leyera al montar, un visitante nuevo
+     lo mandaría siempre vacío. Tiene que leerlo al enviar. */
+  it('manda el _fbp que el píxel puso después de montar', async () => {
+    document.cookie = '_fbp=; max-age=0; path=/'
+    const { container } = montar()
+    document.cookie = '_fbp=fb.1.1700000000000.123456789; path=/'
+    try {
+      expect((await enviar(container))._fbp).toBe('fb.1.1700000000000.123456789')
+    } finally {
+      document.cookie = '_fbp=; max-age=0; path=/'
+    }
+  })
+
   it('manda la variante del test de fondo como utm_form_variant', async () => {
     const { container } = montar({ slug: 'languages-latam', escuela: 'conquer-languages', storageKey: 'form_variant_cl_latam', variante: '64' })
     expect((await enviar(container)).utm_form_variant).toBe('64')

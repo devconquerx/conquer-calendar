@@ -274,3 +274,45 @@ class ContenidoDeEvento(models.Model):
         """Tira lo escrito y deja la página como está publicada."""
         self.borrador = {}
         self.save(update_fields=['borrador', 'actualizado_en'])
+
+
+class SondaPixelDiaria(models.Model):
+    """Recuento diario de si el píxel de Meta llegó a funcionar en el funnel.
+
+    Lo alimenta `sonda_pixel.js` con una señal por página vista, enviada al
+    salir de ella. Existe porque Meta recibe muchos menos PageView y Lead del
+    navegador que visitas y registros tenemos, y desde Meta no se ve dónde se
+    pierden. Aquí se cuenta, por navegador y etapa, cuántas visitas cargaron
+    GTM, cuántas el píxel, cuántas mandaron el PageView y cuántas tenían ya la
+    cookie `_fbp`.
+
+    Es agregado y anónimo a propósito: ni email, ni IP, ni identificador de
+    visitante; una fila por combinación y un contador.
+    """
+
+    fecha = models.DateField()
+    escuela = models.CharField(max_length=40)
+    etapa = models.CharField(max_length=20)
+    navegador = models.CharField(max_length=20)
+    consentimiento = models.CharField(max_length=20)
+    permanencia = models.CharField(max_length=10)
+    gtm = models.BooleanField()
+    pixel = models.BooleanField()
+    pageview = models.BooleanField()
+    fbp = models.BooleanField()
+    visitas = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        verbose_name = 'Sonda del píxel (día)'
+        verbose_name_plural = 'Sonda del píxel (por día)'
+        constraints = [
+            models.UniqueConstraint(
+                fields=['fecha', 'escuela', 'etapa', 'navegador', 'consentimiento',
+                        'permanencia', 'gtm', 'pixel', 'pageview', 'fbp'],
+                name='sonda_pixel_unica',
+            ),
+        ]
+        indexes = [models.Index(fields=['fecha', 'escuela'])]
+
+    def __str__(self):
+        return f'{self.fecha} {self.escuela} {self.etapa} {self.navegador}: {self.visitas}'
