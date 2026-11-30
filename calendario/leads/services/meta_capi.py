@@ -6,7 +6,7 @@ from django.conf import settings
 
 from .utils import (
     hash_value, hash_phone, get_school_code, get_region_from_lead,
-    get_conversion_value, SCHOOL_PIXEL_META, meta_access_token,
+    get_conversion_value, SCHOOL_PIXEL_META, meta_access_token, external_id_meta,
 )
 from ..models import ConversionLog
 
@@ -52,6 +52,9 @@ def push_lead(lead):
         user_data['client_ip_address'] = ip
     if lead.user_agent:
         user_data['client_user_agent'] = lead.user_agent
+    ext = external_id_meta(lead)
+    if ext:
+        user_data['external_id'] = ext
 
     event_time = int(lead.date_submitted.timestamp()) if lead.date_submitted else int(time.time())
 

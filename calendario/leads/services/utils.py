@@ -116,6 +116,15 @@ def hash_value(value):
     return hashlib.sha256(normalized.encode('utf-8')).hexdigest()
 
 
+def external_id_meta(lead):
+    """`external_id` de Meta para un lead: el ID del LeadRegister del CRM,
+    cifrado igual que lo cifra el CRM al mandar el Purchase (sha256 del número
+    en texto), para que los tres eventos de la persona lleven el mismo valor.
+    None si el lead aún no tiene ese ID."""
+    lr_id = getattr(lead, 'crm_lead_register_id', None) if lead else None
+    return [hash_value(str(lr_id))] if lr_id else None
+
+
 def normalize_phone(phone, prefix=None):
     """Combine prefix + phone, return digits only (E.164 without +)."""
     raw = ''

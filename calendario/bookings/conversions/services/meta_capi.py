@@ -6,6 +6,7 @@ from django.conf import settings
 
 from calendario.leads.services.utils import (
     hash_value, hash_phone, get_conversion_value, SCHOOL_PIXEL_META, meta_access_token,
+    external_id_meta,
 )
 from calendario.leads.models import ConversionLog
 from .utils import build_schedule_ctx
@@ -55,6 +56,9 @@ def push_schedule(reserva):
             user_data['client_ip_address'] = ip
         if lead.user_agent:
             user_data['client_user_agent'] = lead.user_agent
+        ext = external_id_meta(lead)
+        if ext:
+            user_data['external_id'] = ext
 
     event_time = int(s.call_register.timestamp()) if s.call_register else int(time.time())
 

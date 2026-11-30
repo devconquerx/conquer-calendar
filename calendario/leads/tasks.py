@@ -25,12 +25,34 @@ RETRY_POLICY = dict(
 # Individual service tasks
 # ---------------------------------------------------------------------------
 
+# El Lead a Meta lleva como external_id el ID del LeadRegister del CRM, que
+# solo existe cuando el CRM ha recibido el lead (tarea paralela, < 1 s casi
+# siempre). Si al mandarlo aún no está, se espera en tandas cortas; pasado el
+# tope sale igual, sin external_id: mejor un Lead sin ese dato que ninguno.
+ESPERA_CRM_SEGUNDOS = 5
+ESPERAS_CRM_MAX = 12  # ~1 minuto
+
+
+def _esperar_id_del_crm(lead, esperas):
+    if lead.crm_lead_register_id or esperas >= ESPERAS_CRM_MAX:
+        return False
+    if not (settings.CRM_INGEST_ENABLED and lead.email):
+        return False  # no va a ir al CRM: no hay ID que esperar
+    tags = set(lead.tags.names())
+    # crm_done sin ID: el CRM ya contestó y no lo dio; esperar no lo traerá.
+    return not (tags & {'crm_failed', 'crm_skipped', 'crm_done'})
+
+
 @shared_task(**RETRY_POLICY)
-def process_meta_capi(self, lead_id):
+def process_meta_capi(self, lead_id, esperas=0):
     from calendario.leads.models import Lead
     from calendario.leads.services import meta_capi
 
     lead = Lead.objects.get(pk=lead_id)
+    if _esperar_id_del_crm(lead, esperas):
+        process_meta_capi.apply_async((lead_id,), {'esperas': esperas + 1},
+                                      countdown=ESPERA_CRM_SEGUNDOS)
+        return
     meta_capi.push_lead(lead)
     lead.tags.add('meta_capi_done')
     logger.info('Lead %s: meta_capi_done', lead_id)

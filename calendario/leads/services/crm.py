@@ -132,6 +132,15 @@ def push_lead(lead):
             '[CRM] Lead %s sent successfully (%dms) — response: %s',
             lead.pk, elapsed_ms, response.text[:200],
         )
+        # El ingest responde {"id": <LeadRegister.pk>, "created": true}. Ese ID
+        # es el external_id que va a Meta (ver Lead.crm_lead_register_id).
+        try:
+            lr_id = int((response.json() or {}).get('id') or 0)
+        except (ValueError, TypeError, AttributeError):
+            lr_id = 0
+        if lr_id and lead.crm_lead_register_id != lr_id:
+            lead.crm_lead_register_id = lr_id
+            lead.save(update_fields=['crm_lead_register_id'])
     else:
         logger.log(
             nivel_de_fallo(status=response.status_code),

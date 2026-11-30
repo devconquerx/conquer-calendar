@@ -80,6 +80,13 @@ class Lead(models.Model):
     # Geo / IP
     ip_address = models.CharField(max_length=45, null=True, blank=True, help_text='IPv6 compatible')
     ipv6_address = models.CharField(max_length=45, null=True, blank=True, help_text='Dirección IPv6 del cliente')
+    # ID del LeadRegister que crea el CRM al recibir este lead (lo devuelve el
+    # ingest). Es el identificador de la persona que va a Meta como
+    # `external_id` en Lead, Schedule y Purchase —el CRM manda el Purchase con
+    # el mismo ID—, para que Meta una los tres eventos.
+    crm_lead_register_id = models.PositiveIntegerField(
+        null=True, blank=True,
+        help_text='ID del LeadRegister en el CRM. Va a Meta como external_id.')
     country_code = models.CharField(max_length=10, null=True, blank=True)
     country_name = models.CharField(max_length=255, null=True, blank=True)
     city = models.CharField(max_length=255, null=True, blank=True)
