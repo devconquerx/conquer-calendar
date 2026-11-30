@@ -33,8 +33,12 @@ def push_lead(lead):
         ph = hash_phone(lead.lead_phone, lead.lead_phone_prefix)
         if ph:
             user_data['phone'] = ph
-    if lead.ip_address:
-        user_data['ip'] = lead.ip_address
+    # La IPv6 la resuelve el navegador (api64.ipify) porque el servidor solo
+    # ve IPv4; si existe va primero, como hacía el CRM: la IPv4 móvil la
+    # comparten muchos usuarios y Meta la marca como «IP compartida».
+    ip = lead.ipv6_address or lead.ip_address
+    if ip:
+        user_data['ip'] = ip
     if lead.user_agent:
         user_data['user_agent'] = lead.user_agent
     if lead.ttclid:

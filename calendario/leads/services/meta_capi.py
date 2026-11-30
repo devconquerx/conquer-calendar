@@ -44,8 +44,12 @@ def push_lead(lead):
         user_data['fbp'] = lead._fbp
     if lead._fbc:
         user_data['fbc'] = lead._fbc
-    if lead.ip_address:
-        user_data['client_ip_address'] = lead.ip_address
+    # La IPv6 la resuelve el navegador (api64.ipify) porque el servidor solo
+    # ve IPv4; si existe va primero, como hacía el CRM: la IPv4 móvil la
+    # comparten muchos usuarios y Meta la marca como «IP compartida».
+    ip = lead.ipv6_address or lead.ip_address
+    if ip:
+        user_data['client_ip_address'] = ip
     if lead.user_agent:
         user_data['client_user_agent'] = lead.user_agent
 
