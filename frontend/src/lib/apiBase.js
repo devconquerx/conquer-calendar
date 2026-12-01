@@ -28,6 +28,30 @@ const RAW =
 export const CALENDAR_ORIGIN = String(RAW).replace(/\/+$/, '')
 
 /**
+ * URL para las rutas de API bajo /f/ cuando conviene que el request salga desde
+ * el MISMO dominio de la página.
+ *
+ * Si la página la sirve nuestro Django (en un dominio de marca o en el propio
+ * calendario), la plantilla define `window.__CQX_CALENDAR_ORIGIN__` —vacío en
+ * esos casos— y `/f/` está enrutado a Django en todos esos dominios, así que la
+ * ruta relativa funciona. Ir por el dominio de la marca pasa por Cloudflare,
+ * que acepta IPv6: el servidor ve así la misma IP que ve el píxel de Meta
+ * (calendar.conquerx.com solo tiene IPv4 y forzaba la IPv4 del visitante).
+ *
+ * Donde no hay plantilla nuestra (embebido en Webflow) la variable no existe y
+ * se cae a `apiUrl`, igual que siempre. Solo vale para rutas `/f/...`: el resto
+ * (slots.json, /r/…) no está enrutado en los dominios de marca.
+ * @param {string} path  Ruta bajo /f/ (debe empezar por '/f/').
+ */
+export function apiUrlMismoDominio(path) {
+  if (typeof window !== 'undefined' && typeof window.__CQX_CALENDAR_ORIGIN__ === 'string') {
+    const origen = window.__CQX_CALENDAR_ORIGIN__.replace(/\/+$/, '')
+    return origen ? `${origen}${path}` : path
+  }
+  return apiUrl(path)
+}
+
+/**
  * Devuelve la URL a usar para un request del backend del calendario.
  * @param {string} path  Ruta absoluta del backend (debe empezar por '/').
  */

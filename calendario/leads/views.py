@@ -70,6 +70,12 @@ def _truncate_fields(fields):
 
 
 def _get_client_ip(request):
+    # Por un dominio de marca el request llega vía Cloudflare, que da la IP del
+    # visitante (IPv6 si la usa) en CF-Connecting-IP. Directo a
+    # calendar.conquerx.com no hay Cloudflare y vale X-Forwarded-For / REMOTE_ADDR.
+    cf = (request.META.get('HTTP_CF_CONNECTING_IP') or '').strip()
+    if cf:
+        return cf
     forwarded = request.META.get('HTTP_X_FORWARDED_FOR')
     if forwarded:
         return forwarded.split(',')[0].strip()

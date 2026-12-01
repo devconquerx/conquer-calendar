@@ -1,5 +1,5 @@
 import * as Sentry from '@sentry/react'
-import { apiUrl } from './lib/apiBase'
+import { apiUrl, apiUrlMismoDominio } from './lib/apiBase'
 
 function getCsrf() {
   return document.getElementById('funnel-root')?.dataset?.csrf || ''
@@ -80,7 +80,9 @@ export async function postReservar(slug, data) {
  * bloquea ni rompe el flujo del formulario.
  */
 export function registerLead(payload) {
-  return postConReintentos(apiUrl('/f/api/lead/'), JSON.stringify(payload), 'registerLead')
+  // Por el dominio de la página (ver apiUrlMismoDominio): así el servidor ve la
+  // IP real del visitante, IPv6 incluida, la misma que ve el píxel de Meta.
+  return postConReintentos(apiUrlMismoDominio('/f/api/lead/'), JSON.stringify(payload), 'registerLead')
 }
 
 /**
