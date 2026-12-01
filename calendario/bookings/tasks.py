@@ -217,7 +217,7 @@ def dispatch_schedule_tasks(reserva_id):
     """Evalúa condiciones y encola las tareas de conversión para una reserva."""
     from .models import Reserva
     from .conversions.services.utils import build_schedule_ctx
-    from calendario.leads.services.utils import is_from_meta, is_from_tiktok, is_from_google
+    from calendario.leads.services.utils import is_from_tiktok, is_from_google
 
     reserva = Reserva.objects.select_related('event_type').prefetch_related('tags').get(pk=reserva_id)
 
@@ -254,12 +254,10 @@ def dispatch_schedule_tasks(reserva_id):
         # emparejado, se usa el utm_source del tracking como fallback (igual que
         # funnels), para no perder conversiones de reservas sin Lead.
         if lead:
-            meta_on = is_from_meta(lead)
             tiktok_on = is_from_tiktok(lead)
             google_on = is_from_google(lead)
         else:
             src = (s.utm_source or '').lower()
-            meta_on = src == 'metaads'
             tiktok_on = 'tiktok' in src
             google_on = src == 'googleads'
 
@@ -269,8 +267,11 @@ def dispatch_schedule_tasks(reserva_id):
         if (s.school_code or '') == 'cg':
             tiktok_on = google_on = False
 
-        if meta_on:
-            process_schedule_meta_capi.delay(reserva_id)
+        # Meta va para TODAS las reservas Schedule, vengan de donde vengan, igual
+        # que el Lead (ver dispatch_lead_tasks): el píxel dispara el Schedule de
+        # todas, y el envío por servidor es su respaldo y su deduplicación por
+        # event_id. TikTok y Google Ads siguen por fuente.
+        process_schedule_meta_capi.delay(reserva_id)
         if tiktok_on:
             process_schedule_tiktok_events.delay(reserva_id)
         if google_on:
@@ -305,7 +306,7 @@ def sweep_incomplete_reservas():
     """Re-encola tareas cuyo tag sch_*_done falta (reservas de las últimas 24 h, creadas hace > 5 min)."""
     from .models import Reserva
     from .conversions.services.utils import build_schedule_ctx
-    from calendario.leads.services.utils import is_from_meta, is_from_tiktok, is_from_google
+    from calendario.leads.services.utils import is_from_tiktok, is_from_google
 
     now = timezone.now()
     cutoff_old = now - timedelta(hours=24)
@@ -357,12 +358,10 @@ def sweep_incomplete_reservas():
 
             # Plataformas de ads: por Lead si existe, si no por utm_source (fallback).
             if lead:
-                meta_on = is_from_meta(lead)
                 tiktok_on = is_from_tiktok(lead)
                 google_on = is_from_google(lead)
             else:
                 src = (s.utm_source or '').lower()
-                meta_on = src == 'metaads'
                 tiktok_on = 'tiktok' in src
                 google_on = src == 'googleads'
 
@@ -371,7 +370,8 @@ def sweep_incomplete_reservas():
             if (s.school_code or '') == 'cg':
                 tiktok_on = google_on = False
 
-            if meta_on and 'sch_meta_capi_done' not in tag_names and 'sch_meta_capi_failed' not in tag_names:
+            # Meta para todas las reservas Schedule (ver dispatch_schedule_tasks).
+            if 'sch_meta_capi_done' not in tag_names and 'sch_meta_capi_failed' not in tag_names:
                 process_schedule_meta_capi.delay(reserva.pk)
                 requeued += 1
             if tiktok_on and 'sch_tiktok_events_done' not in tag_names and 'sch_tiktok_events_failed' not in tag_names:
