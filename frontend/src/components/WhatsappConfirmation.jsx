@@ -7,8 +7,10 @@ import logoLanguages from '../assets/img/languages/logo.svg'
 // El backend lo decide al reservar (funnels/autosetter.py) y Funnel.jsx lo pasa
 // a esta etapa con `?confirmar=whatsapp`.
 
-// Canal de WhatsApp de Respond.io, el mismo para todas las formaciones.
-export const WHATSAPP_URL = 'https://wa.me/34602407862'
+// Canal de WhatsApp de Respond.io, el mismo para todas las formaciones. El chat
+// se abre con «CONFIRMO» ya escrito: el workflow de Respond solo arranca con ese
+// texto exacto, y así el lead escribe primero.
+export const WHATSAPP_URL = 'https://wa.me/34602407862?text=CONFIRMO'
 
 const MARCAS = {
   conquerblocks: {

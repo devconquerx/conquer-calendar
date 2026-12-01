@@ -17,7 +17,7 @@ describe('confirmación por WhatsApp (closers sin setter)', () => {
   })
 
   it('lleva al canal de WhatsApp de Respond.io', () => {
-    expect(WHATSAPP_URL).toBe('https://wa.me/34602407862')
+    expect(WHATSAPP_URL).toBe('https://wa.me/34602407862?text=CONFIRMO')
   })
 })
 
