@@ -31,3 +31,25 @@ export function getPixelCookies() {
 
   return { _fbc, _fbp, _ttp }
 }
+
+/**
+ * Click ids de Google Ads guardados en las cookies del Conversion Linker.
+ *
+ * Respaldo para cuando la URL del formulario ya no trae el gclid (el visitante
+ * navegó desde la página a la que llegó, o vuelve días después del clic): la
+ * etiqueta Conversion Linker de GTM lo guarda en `_gcl_aw` (gclid) y `_gcl_gb`
+ * (gbraid) con el formato `GCL.<timestamp>.<id>`. La API de Google Ads no
+ * acepta la cookie entera, solo el id que va después del segundo punto.
+ */
+export function getGoogleClickIdsFromCookies() {
+  const extraer = (valor) => {
+    const partes = (valor || '').split('.')
+    return partes.length >= 3 && partes[0] === 'GCL' ? partes.slice(2).join('.') : ''
+  }
+  const result = {}
+  const gclid = extraer(readCookie('_gcl_aw'))
+  if (gclid) result.gclid = gclid
+  const gbraid = extraer(readCookie('_gcl_gb'))
+  if (gbraid) result.gbraid = gbraid
+  return result
+}

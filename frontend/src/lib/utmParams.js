@@ -1,6 +1,7 @@
 /**
  * UTM parameter and click ID extraction from current URL.
  */
+import { getGoogleClickIdsFromCookies } from './cookies'
 
 export const TRACKING_QUERY_KEYS = [
   'utm_source',
@@ -65,6 +66,20 @@ export function getClickIds() {
   return result
 }
 
+const GOOGLE_CLICK_ID_KEYS = ['gclid', 'gbraid', 'wbraid']
+
+/**
+ * Si la URL no trae ningún click id de Google, usa el que guardó el Conversion
+ * Linker en sus cookies (ver getGoogleClickIdsFromCookies). Se lee al armar el
+ * payload, no al montar, porque la cookie la pone GTM y puede llegar después.
+ * Nunca mezcla: si la URL trae alguno, manda solo los de la URL.
+ */
+function clickIdsConRespaldoDeGoogle(clickIds) {
+  const ids = clickIds || {}
+  if (GOOGLE_CLICK_ID_KEYS.some((k) => ids[k])) return ids
+  return { ...ids, ...getGoogleClickIdsFromCookies() }
+}
+
 /**
  * Build a flat tracking payload combining UTMs + click IDs + pixel cookies + tracking IDs.
  */
@@ -75,7 +90,7 @@ export function buildTrackingPayload({ eventId, journeyId, uuid, utmParams, clic
     // uuid de la Prellamada (clave de upsert en el CRM). Solo se incluye si viene.
     ...(uuid ? { uuid } : {}),
     ...utmParams,
-    ...clickIds,
+    ...clickIdsConRespaldoDeGoogle(clickIds),
     _fbc: pixelCookies?._fbc || '',
     _fbp: pixelCookies?._fbp || '',
     _ttp: pixelCookies?._ttp || '',

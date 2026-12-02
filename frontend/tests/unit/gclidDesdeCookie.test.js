@@ -1,0 +1,46 @@
+import { afterEach, describe, expect, it } from 'vitest'
+import { buildTrackingPayload } from '../../src/lib/utmParams'
+import { getGoogleClickIdsFromCookies } from '../../src/lib/cookies'
+
+/* Si la URL del formulario no trae el gclid, el lead lo coge de la cookie del
+   Conversion Linker de Google Ads (_gcl_aw / _gcl_gb), quitándole el prefijo
+   GCL.<timestamp>. que la API de Google Ads no acepta. */
+const borrar = (n) => { document.cookie = `${n}=; max-age=0; path=/` }
+const payload = (clickIds) => buildTrackingPayload({ eventId: 'e', journeyId: 'j', utmParams: {}, clickIds, pixelCookies: {} })
+
+describe('gclid desde la cookie de Google Ads', () => {
+  afterEach(() => { borrar('_gcl_aw'); borrar('_gcl_gb') })
+
+  it('saca el gclid y el gbraid de las cookies', () => {
+    document.cookie = '_gcl_aw=GCL.1796220409.Cj0KCQiA_abc-123; path=/'
+    document.cookie = '_gcl_gb=GCL.1796220409.0AAAAAB_xyz; path=/'
+    expect(getGoogleClickIdsFromCookies()).toEqual({ gclid: 'Cj0KCQiA_abc-123', gbraid: '0AAAAAB_xyz' })
+  })
+
+  it('ignora cookies con otro formato', () => {
+    document.cookie = '_gcl_aw=basura; path=/'
+    expect(getGoogleClickIdsFromCookies()).toEqual({})
+  })
+
+  it('sin click id de Google en la URL, el lead lleva el de la cookie', () => {
+    document.cookie = '_gcl_aw=GCL.1796220409.DE_LA_COOKIE; path=/'
+    expect(payload({ fbclid: 'F1' })).toMatchObject({ gclid: 'DE_LA_COOKIE', fbclid: 'F1' })
+  })
+
+  it('si la URL trae gclid, manda el de la URL y no mezcla', () => {
+    document.cookie = '_gcl_aw=GCL.1796220409.DE_LA_COOKIE; path=/'
+    document.cookie = '_gcl_gb=GCL.1796220409.GB_COOKIE; path=/'
+    const p = payload({ gclid: 'DE_LA_URL' })
+    expect(p.gclid).toBe('DE_LA_URL')
+    expect(p.gbraid).toBeUndefined()
+  })
+
+  it('si la URL trae wbraid, no añade el gclid de la cookie', () => {
+    document.cookie = '_gcl_aw=GCL.1796220409.DE_LA_COOKIE; path=/'
+    expect(payload({ wbraid: 'W1' }).gclid).toBeUndefined()
+  })
+
+  it('sin cookie ni URL no inventa nada', () => {
+    expect(payload({}).gclid).toBeUndefined()
+  })
+})
