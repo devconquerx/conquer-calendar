@@ -52,7 +52,7 @@ def push_lead(lead):
         user_data['client_ip_address'] = ip
     if lead.user_agent:
         user_data['client_user_agent'] = lead.user_agent
-    ext = external_id_meta(lead)
+    ext = external_id_meta(lead.journey_id)
     if ext:
         user_data['external_id'] = ext
 

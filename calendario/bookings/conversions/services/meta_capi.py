@@ -56,9 +56,10 @@ def push_schedule(reserva):
             user_data['client_ip_address'] = ip
         if lead.user_agent:
             user_data['client_user_agent'] = lead.user_agent
-        ext = external_id_meta(lead)
-        if ext:
-            user_data['external_id'] = ext
+
+    ext = external_id_meta(s.journey_id)
+    if ext:
+        user_data['external_id'] = ext
 
     event_time = int(s.call_register.timestamp()) if s.call_register else int(time.time())
 
