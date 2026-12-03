@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react'
 import logoBlocks from '../assets/img/cb/logo-horizontal-negro.png'
 import logoFinance from '../assets/img/finance/logo.svg'
 import logoLanguages from '../assets/img/languages/logo.svg'
@@ -11,6 +12,9 @@ import logoLanguages from '../assets/img/languages/logo.svg'
 // se abre con «CONFIRMO» ya escrito: el workflow de Respond solo arranca con ese
 // texto exacto, y así el lead escribe primero.
 export const WHATSAPP_URL = 'https://wa.me/34602407862?text=CONFIRMO'
+
+// Si en 1 min el lead no ha pulsado el botón, se le lleva a WhatsApp igual.
+export const REDIRECCION_MS = 60 * 1000
 
 const MARCAS = {
   conquerblocks: {
@@ -88,8 +92,16 @@ const CSS_PULSO = `
 
 const TAMANO = 'clamp(19px, 5.4vw, 58px)'
 
-export default function WhatsappConfirmation({ theme }) {
+export default function WhatsappConfirmation({ theme, redirigir = true }) {
   const m = MARCAS[theme?.id]
+  const pulsado = useRef(false)
+  useEffect(() => {
+    if (!m || !redirigir) return undefined
+    const t = setTimeout(() => {
+      if (!pulsado.current) window.location.assign(WHATSAPP_URL)
+    }, REDIRECCION_MS)
+    return () => clearTimeout(t)
+  }, [m, redirigir])
   if (!m) return null
   // Píxeles decorativos: los mismos de la landing de la marca (posiciones y SVG
   // del tema). Solo Blocks los tiene; Finance y Languages no llevan.
@@ -181,6 +193,9 @@ export default function WhatsappConfirmation({ theme }) {
         <a
           className="wa-confirmar"
           href={WHATSAPP_URL}
+          onClick={() => {
+            pulsado.current = true
+          }}
           target="_blank"
           rel="noopener noreferrer"
           style={{
