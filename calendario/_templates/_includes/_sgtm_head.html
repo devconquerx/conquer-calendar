@@ -29,6 +29,13 @@
 <script>
 (function (w, d, s, l) {
   w[l] = w[l] || [];
+  {% if gtm.id == 'GTM-P3QS7P4F' %}
+  // Give Legal's GTM PageView variable a stable ID before the deferred
+  // container loads. The Meta Pixel and GA4 Google Tag both read this global.
+  if (!w.cqxLegalPageViewEventId) {
+    w.cqxLegalPageViewEventId = 'pv.' + Date.now() + '.' + Math.random().toString(36).slice(2, 10);
+  }
+  {% endif %}
   w[l].push({ 'gtm.start': new Date().getTime(), event: 'gtm.js' });
   var domain = '{{ gtm.loader_domain }}', path = '{{ gtm.loader_path }}', st = '{{ gtm.st }}';
   var evs = ['pointerdown', 'keydown', 'touchstart', 'scroll', 'mousemove'];
