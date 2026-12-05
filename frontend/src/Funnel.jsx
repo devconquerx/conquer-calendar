@@ -6,6 +6,7 @@ import { fireAllLead } from './lib/pixelEvents'
 import FormStep from './components/FormStep'
 import Calendar from './components/Calendar'
 import BookingDetails from './components/BookingDetails'
+import { prepareConfirmedSchedule } from './lib/confirmedSchedule'
 import CalendlyEmbed from './components/CalendlyEmbed'
 import Confirmation from './components/Confirmation'
 import RejectScreen from './components/RejectScreen'
@@ -190,6 +191,13 @@ export default function Funnel({ slug, escuela: escuelaProp = '', confirmationUr
     const params = new URLSearchParams(window.location.search)
     params.set('event_id', tracking.eventId)
     params.set('journey_id', tracking.journeyId)
+    if (['conquerblocks', 'conquerlanguages'].includes(theme.id)) {
+      // Calendly devuelve el UUID; el ID enviado en su utm_term es el del
+      // formulario. Para el calendario propio manda el ID persistido en la reserva.
+      const id = typeof result === 'string' ? scheduleEventId
+        : result?.emitir_schedule ? result.schedule_event_id : null
+      prepareConfirmedSchedule(params, id)
+    }
     // Closer sin setter en LATAM: la confirmación pide confirmar por WhatsApp
     // (lo decide el backend al reservar, ver funnels/autosetter.py).
     if (result?.confirmar_whatsapp === true) {
@@ -242,7 +250,7 @@ export default function Funnel({ slug, escuela: escuelaProp = '', confirmationUr
     }
     setPhase('confirmation')
     window.scrollTo({ top: 0, behavior: 'auto' })
-  }, [router, confirmationUrl, tracking.eventId, tracking.journeyId, outcome, theme])
+  }, [router, confirmationUrl, tracking.eventId, tracking.journeyId, outcome, theme, scheduleEventId])
 
   // Al elegir hora viniendo del funnel: los datos personales ya se pidieron en
   // el StepForm (viven en la Prellamada / outcome.prefill), así que se reserva
@@ -439,6 +447,7 @@ export default function Funnel({ slug, escuela: escuelaProp = '', confirmationUr
       if (selectedSlot && (directBookingFailed || !(outcome.prefill?.email && outcome.prefill?.nombre))) {
         return (
           <BookingDetails
+            scheduleEventId={scheduleEventId}
             slot={selectedSlot}
             prefill={outcome.prefill}
             eventoInfo={outcome.evento_info}

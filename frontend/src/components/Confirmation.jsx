@@ -10,6 +10,7 @@ import { safeHtml } from '../lib/sanitize'
 import LabConfirmation from './lab/LabConfirmation'
 import { isLabRequested } from '../themes/lab'
 import WhatsappConfirmation, { isVistaPrevia, isWhatsappRequested, whatsappBrand } from './WhatsappConfirmation'
+import { consumeConfirmedSchedule } from '../lib/confirmedSchedule'
 
 // Los assets y textos de la confirmación paperboard viven en el tema
 // (theme.confirmation): cada marca aporta sus iconos, fotos, vídeos y copy.
@@ -56,6 +57,13 @@ export default function Confirmation({ escuela = '', slug = '', search }) {
 
   useEffect(() => {
     if (vistaPrevia) return
+    if (['conquerblocks', 'conquerlanguages'].includes(baseTheme.id)) {
+      const id = consumeConfirmedSchedule(search ?? window.location.search)
+      if (id) {
+        window.cqxConfirmedScheduleId = id
+        window.dispatchEvent(new Event('cqx:schedule-confirmado'))
+      }
+    }
     const calendlyEventUuid =
       leer('cqx_calendly_event_uuid') || ''
     const scheduleEventId =
@@ -68,7 +76,7 @@ export default function Confirmation({ escuela = '', slug = '', search }) {
       calendlyEventUuid,
       scheduleEventId,
     })
-  }, [eventId, journeyId, escuela, vistaPrevia])
+  }, [eventId, journeyId, escuela, vistaPrevia, baseTheme.id, search])
 
   // Rediseño Conquer Lab: solo con `?diseno=lab` (llega en el query desde el
   // StepForm) y si la marca trae su bloque `lab`. El Schedule de arriba se

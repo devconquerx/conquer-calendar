@@ -72,7 +72,9 @@ class ReservarDuplicadoFunnelTest(TestCase):
     @patch('calendario.bookings.services.cancelar_evento_google')
     @patch('calendario.bookings.services.crear_evento_google')
     def test_reemplazar_cancela_la_vieja_y_crea_la_nueva(self, _ev, _cancel, _conf, _mail):
-        self._post(slot_futuro())
+        primera = self._post(slot_futuro(), schedule_event_id='reserva-A').json()
+        self.assertTrue(primera['emitir_schedule'])
+        self.assertEqual(primera['schedule_event_id'], 'reserva-A')
         duplicado = self._post(slot_futuro(hora=12)).json()
         token_viejo = duplicado['reserva_existente']['confirmacion_token']
 
@@ -80,6 +82,7 @@ class ReservarDuplicadoFunnelTest(TestCase):
         resp = self._post(nuevo_inicio, reemplazar_token=token_viejo)
         self.assertEqual(resp.status_code, 200)
         self.assertTrue(resp.json()['ok'])
+        self.assertFalse(resp.json()['emitir_schedule'])
 
         vieja = Reserva.objects.get(confirmacion_token=token_viejo)
         self.assertEqual(vieja.estado, Reserva.Estado.CANCELADA)
@@ -88,6 +91,10 @@ class ReservarDuplicadoFunnelTest(TestCase):
         )
         self.assertEqual(activas.count(), 1)
         self.assertEqual(activas.first().inicio_utc, nuevo_inicio)
+        from calendario.bookings.conversions.services.meta_capi import push_schedule
+        with patch('calendario.bookings.conversions.services.meta_capi.requests.post') as post:
+            push_schedule(activas.get())
+            post.assert_not_called()
 
     @patch('calendario.funnels.views._avisar_si_es_nueva')
     @patch('calendario.bookings.services.hay_conflicto_calendario', return_value=False)

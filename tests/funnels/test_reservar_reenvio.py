@@ -50,6 +50,7 @@ class ReservarReenvioTest(TestCase):
             'inicio_utc': self.inicio.isoformat(),
             'tz': 'America/Mexico_City',
             'nombre': 'Sofi', 'email': EMAIL, 'telefono': '+523310164313',
+            'schedule_event_id': str(prellamada.token),
         }))
 
     @patch('calendario.funnels.views._avisar_si_es_nueva')
@@ -67,6 +68,8 @@ class ReservarReenvioTest(TestCase):
         self.assertEqual(Reserva.objects.filter(email_invitado=EMAIL).count(), 1)
         # El vínculo se queda con la primera.
         reserva = Reserva.objects.get(email_invitado=EMAIL)
+        self.assertEqual(resp.json()['schedule_event_id'], str(primera.token))
+        self.assertEqual(reserva.event_id, resp.json()['schedule_event_id'])
         primera.refresh_from_db(); segunda.refresh_from_db()
         self.assertEqual(primera.reserva_id, reserva.pk)
         self.assertIsNone(segunda.reserva_id)

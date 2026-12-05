@@ -20,6 +20,8 @@ def push_schedule(reserva):
     """Send Schedule event to Meta Conversions API."""
     s = build_schedule_ctx(reserva)
     school_code = s.school_code
+    if reserva.es_reagendamiento and school_code in ('cb', 'cl'):
+        return
     pixel_id = SCHOOL_PIXEL_META.get(school_code)
     if not pixel_id:
         logger.warning('[Meta CAPI] Reserva %s: unknown school %s', reserva.pk, school_code)

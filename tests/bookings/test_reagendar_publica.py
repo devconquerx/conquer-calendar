@@ -166,5 +166,7 @@ class ElegirHuecoPideConfirmacionTest(ReagendarBase):
         self.reserva.refresh_from_db()
         self.assertEqual(self.reserva.estado, Reserva.Estado.CANCELADA)
         nueva = Reserva.objects.get(estado=Reserva.Estado.CONFIRMADA)
+        self.assertTrue(nueva.es_reagendamiento)
+        self.assertFalse(self.reserva.es_reagendamiento)
         self.assertEqual(nueva.inicio_utc, nuevo)
         self.assertEqual(nueva.email_invitado, EMAIL_INVITADO)

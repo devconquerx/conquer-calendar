@@ -186,6 +186,7 @@ class Reserva(models.Model):
     # enlazados. Vacío en reservas creadas fuera del funnel (calendario directo).
     journey_id = models.CharField(max_length=120, blank=True, default='', db_index=True)
     event_id = models.CharField(max_length=120, blank=True, default='')
+    es_reagendamiento = models.BooleanField(default=False)
     # Setter que generó el link directo de preagendamiento (pre_email del User
     # en el CRM, p.ej. "juan.perez"). Viaja como query param `setter` en la URL
     # de /agenda/.../ (lo genera el CRM, equivalente al utm_term=pre_email que

@@ -53,7 +53,7 @@ function LeftPanel({ eventoInfo }) {
   )
 }
 
-export default function BookingDetails({ slot, prefill, eventoInfo, prellamadaToken, funnelSlug, escuela = '', theme, onBack, onBooked }) {
+export default function BookingDetails({ slot, prefill, eventoInfo, prellamadaToken, funnelSlug, escuela = '', theme, onBack, onBooked, scheduleEventId }) {
   const tracking = useTracking()
   // Diseño ÚNICO estandarizado (look Calendly) para todas las marcas. El color
   // de acento sigue a la marca vía los tokens --theme-* que consume .bk-wrapper.
@@ -84,7 +84,7 @@ export default function BookingDetails({ slot, prefill, eventoInfo, prellamadaTo
         inicio_utc: slot.utc,
         tz: slot.tz,
         // Mismo id de Schedule que usa el píxel (dedup CAPI/CRM, como el viejo).
-        schedule_event_id: leer('cqx_schedule_event_id') || '',
+        schedule_event_id: scheduleEventId ?? (leer('cqx_schedule_event_id') || ''),
         nombre: nombre.trim(),
         email: email.trim(),
         telefono: telefono.trim(),
