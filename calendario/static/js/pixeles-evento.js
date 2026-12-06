@@ -111,6 +111,7 @@
   function concederMarketing() {
     if (marketing) return;
     marketing = true;
+    if (arrancado) cargarGoogle();
     cargarMeta();
     cargarTikTok();
   }
@@ -137,10 +138,9 @@
     if (arrancado) return;
     arrancado = true;
     eventos.forEach(function (e) { w.removeEventListener(e, arrancar); });
-    cargarGoogle();
     // Meta y TikTok solo si ya hay permiso; si llega después, los carga
     // `concederMarketing`.
-    if (marketing) { cargarMeta(); cargarTikTok(); }
+    if (marketing) { cargarGoogle(); cargarMeta(); cargarTikTok(); }
   }
 
   eventos.forEach(function (e) { w.addEventListener(e, arrancar, { passive: true }); });
@@ -154,14 +154,13 @@
      *
      * datos: { event_id, email, telefono, nombre }
      *
-     * Google se dispara siempre (Consent Mode decide si puede cookiear); Meta y
-     * TikTok, solo con permiso de marketing en el momento del registro.
+     * Las tres conversiones requieren marketing en el momento del registro.
      */
     lead: function (datos) {
       datos = datos || {};
       arrancar();
 
-      if (CFG.ads_conversion) {
+      if (marketing && CFG.ads_conversion) {
         gtag('event', 'conversion', {
           send_to: CFG.ads_conversion,
           // Con el mismo id que viaja al CRM, un reenvío o una recarga no

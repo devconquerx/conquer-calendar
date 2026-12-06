@@ -59,6 +59,7 @@ def push_lead(lead):
         # enviaba `source`. Sin esto llegaban sin una sola etiqueta y se
         # quedaban fuera de los flujos.
         **({} if es_lead_de_lanzamiento(lead) else {'source': 'calendario'}),
+        'marketing_permitido': lead.marketing_permitido,
         'email': lead.email,
         'full_name': lead.full_name,
         'last_name': lead.last_name,
