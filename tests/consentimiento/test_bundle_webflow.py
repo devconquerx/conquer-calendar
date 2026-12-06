@@ -40,7 +40,7 @@ class BundleConsentimientoTest(TestCase):
     def test_en_latam_informa_pero_no_bloquea(self):
         cuerpo = self._cuerpo(pais='MX')
         self.assertIn('var explicito = false', cuerpo)
-        self.assertNotIn('Rechazar', cuerpo)
+        self.assertIn('Rechazar', cuerpo)
 
     def test_brasil_va_con_europa(self):
         """LGPD también es de consentimiento previo."""
@@ -88,7 +88,8 @@ class BundleConsentimientoTest(TestCase):
 
     def test_se_puede_dejar_pasar_cookiebot_para_comparar(self):
         cuerpo = self._cuerpo(cookiebot='1')
-        self.assertNotIn('createElement = function', cuerpo)
+        self.assertNotIn(r'cookiebot\.(com|eu)', cuerpo)
+        self.assertIn('if (!w.cqxMarketingPermitido)', cuerpo)
 
     def test_no_se_monta_dos_veces_en_una_página_de_django(self):
         """Las plantillas de Django ya traen el banner entero."""

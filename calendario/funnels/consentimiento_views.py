@@ -42,6 +42,7 @@ from django.template.loader import render_to_string
 from django.views.decorators.http import require_GET
 
 from . import consentimiento as consent
+from .context_processors import get_gtm_config
 
 logger = logging.getLogger(__name__)
 
@@ -118,6 +119,7 @@ def conquerx_cookies_js(request):
         ),
         'markup': render_to_string('_includes/_consentimiento_markup.html', ctx, request),
         'conducta': conducta,
+        'gtm': get_gtm_config(escuela),
         'bloquear_cookiebot': request.GET.get('cookiebot') != '1',
     }, request)
 

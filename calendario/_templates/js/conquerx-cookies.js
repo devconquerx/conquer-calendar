@@ -48,15 +48,31 @@
     origen: 'bundle',
   };
 
-{% if bloquear_cookiebot %}
-  /* Cookiebot lo inyecta el contenedor de GTM, no esta página. Si se le deja
-     cargar salen DOS banners. Se le impide interceptando la asignación del
-     `src`, igual que en las plantillas de Django.
-
-     Es un apaño y se nota: lo limpio es darle al tag de Cookiebot una excepción
-     de trigger en cada contenedor, y entonces este bloque sobra. Se puede
-     desactivar añadiendo `?cookiebot=1` a la URL del script, para comprobar
-     cómo queda la página con el suyo. */
+{% if gtm.id %}
+  // El snippet de Webflow crea el script e inserta el elemento inmediatamente.
+  // Diferir su URL permite conservar su dataLayer y cargar el contenedor una sola vez.
+  var cargadorPendiente = null;
+  var contenedorCargado = false;
+  function esContenedor(valor) {
+    var u;
+    try { u = new URL(valor, d.baseURI); } catch (e) { return false; }
+    return (u.hostname === '{{ gtm.loader_domain|escapejs }}' && u.pathname === '/{{ gtm.loader_path|escapejs }}') ||
+      (u.hostname === 'www.googletagmanager.com' && u.pathname === '/gtm.js' &&
+       u.searchParams.get('id') === '{{ gtm.id|escapejs }}');
+  }
+  w.addEventListener('cqx:consent', function (ev) {
+    if (!ev.detail.marketing) {
+      if (contenedorCargado) w.location.reload();
+      return;
+    }
+    if (cargadorPendiente) {
+      var cargar = cargadorPendiente;
+      cargadorPendiente = null;
+      cargar();
+    }
+  });
+{% endif %}
+{% if bloquear_cookiebot or gtm.id %}
   var crear = d.createElement.bind(d);
   d.createElement = function (etiqueta) {
     var el = crear.apply(null, arguments);
@@ -67,7 +83,19 @@
         configurable: true,
         get: function () { return desc.get.call(el); },
         set: function (valor) {
+{% if bloquear_cookiebot %}
           if (/(^|\.)cookiebot\.(com|eu)\//i.test(String(valor))) return;
+{% endif %}
+{% if gtm.id %}
+          if (esContenedor(valor)) {
+            if (contenedorCargado) return;
+            if (!w.cqxMarketingPermitido) {
+              cargadorPendiente = function () { el.src = valor; };
+              return;
+            }
+            contenedorCargado = true;
+          }
+{% endif %}
           desc.set.call(el, valor);
         },
       });
@@ -83,6 +111,16 @@
 
   function montar() {
     if (d.getElementById('cqx-consent')) return;
+{% if gtm.id == 'GTM-MXTDVVBG' %}
+    // La portada de Finance no trae snippet. En el resto, respetar el de la página.
+    if (w.location.pathname === '/' && !contenedorCargado && !cargadorPendiente) {
+      w.dataLayer.push({'gtm.start': Date.now(), event: 'gtm.js'});
+      var loader = d.createElement('script');
+      loader.async = true;
+      loader.src = 'https://{{ gtm.loader_domain|escapejs }}/{{ gtm.loader_path|escapejs }}?st={{ gtm.st|escapejs }}';
+      d.head.appendChild(loader);
+    }
+{% endif %}
 
     var estilos = d.createElement('style');
     estilos.textContent = "{{ css|escapejs }}";
