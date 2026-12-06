@@ -102,6 +102,7 @@
       page_location: window.location.href,
       page_path: window.location.pathname,
     });
+    if (window.cqxPixeles) window.cqxPixeles.pageView();
     if (window.iniciarSaltoWhatsApp) window.iniciarSaltoWhatsApp();
   }
 
@@ -114,6 +115,7 @@
     caja.hidden = true;
     contenido.hidden = false;
     if (tituloEvento) document.title = tituloEvento;
+    if (window.cqxPixeles) window.cqxPixeles.pageView();
     window.scrollTo(0, 0);
   });
 

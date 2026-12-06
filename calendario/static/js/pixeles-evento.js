@@ -44,7 +44,7 @@
     d.head.appendChild(s);
     gtag('js', new Date());
     gtag('config', CFG.ads);
-    if (CFG.ga4) gtag('config', CFG.ga4);
+    gtag('config', CFG.ga4, {server_container_url: CFG.sgtm, send_page_view: false});
   }
 
   // --------------------------------------------------------------- Meta
@@ -65,7 +65,18 @@
       s = b.getElementsByTagName(e)[0]; s.parentNode.insertBefore(t, s);
     })(w, d, 'script', 'https://connect.facebook.net/en_US/fbevents.js');
     w.fbq('init', CFG.meta);
-    w.fbq('track', 'PageView');
+  }
+
+  function pageView() {
+    if (!marketing) return;
+    var id = w.crypto.randomUUID ? w.crypto.randomUUID() :
+      Array.from(w.crypto.getRandomValues(new Uint8Array(16)), function (n) {
+        return ('0' + n.toString(16)).slice(-2);
+      }).join('');
+    w.fbq('trackSingle', CFG.meta, 'PageView', {}, {eventID: id});
+    gtag('event', 'page_view', {
+      send_to: CFG.ga4, event_id: id, page_location: w.location.href
+    });
   }
 
   // ------------------------------------------------------------- TikTok
@@ -111,8 +122,9 @@
   function concederMarketing() {
     if (marketing) return;
     marketing = true;
-    if (arrancado) cargarGoogle();
+    cargarGoogle();
     cargarMeta();
+    pageView();
     cargarTikTok();
   }
 
@@ -150,6 +162,7 @@
   // --------------------------------------------------------------- API
 
   w.cqxPixeles = {
+    pageView: pageView,
     /* Registro en la pantalla de evento.
      *
      * datos: { event_id, email, telefono, nombre }
