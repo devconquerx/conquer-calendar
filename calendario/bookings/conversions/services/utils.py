@@ -6,28 +6,34 @@ y la PII enriquecida vienen del `Lead` enlazado (resuelto por journey_id/email)
 y de la `Prellamada` asociada a la reserva.
 """
 from types import SimpleNamespace
+from django.utils.text import slugify
+from calendario.event_types.models import EventType
 
 from calendario.leads.services.utils import (
     SCHOOL_SLUG_TO_CODE, FUNNEL_REGION_MAP, get_region_from_lead,
 )
 
 
-def find_lead_for_reserva(reserva, prellamada=None):
+def find_lead_for_reserva(reserva, prellamada=None, school_code=None):
     """Encuentra el Lead más reciente por journey_id (de la prellamada) o por email."""
     from calendario.leads.models import Lead
+    leads = Lead.objects.all()
+    if school_code:
+        aliases = [slug for slug, code in SCHOOL_SLUG_TO_CODE.items() if code == school_code]
+        leads = leads.filter(school__in=aliases)
 
     journey_id = ''
     if prellamada and isinstance(prellamada.tracking, dict):
         journey_id = prellamada.tracking.get('journey_id') or ''
 
     if journey_id:
-        lead = Lead.objects.filter(journey_id=journey_id).order_by('-created').first()
+        lead = leads.filter(journey_id=journey_id).order_by('-created').first()
         if lead:
             return lead
 
     email = reserva.email_invitado
     if email:
-        return Lead.objects.filter(email=email).order_by('-created').first()
+        return leads.filter(email=email).order_by('-created').first()
 
     return None
 
@@ -38,14 +44,36 @@ def _school_code_from_escuela(escuela):
     return SCHOOL_SLUG_TO_CODE.get(str(escuela).lower().strip())
 
 
-def build_schedule_ctx(reserva):
+def _escuela_del_evento(event_type):
+    academia = {
+        EventType.AcademiaLms.BLOCKS: 'conquer-blocks',
+        EventType.AcademiaLms.LANGUAGES: 'conquer-languages',
+        EventType.AcademiaLms.FINANCE: 'conquer-finance',
+    }.get(event_type.academia_lms_id)
+    if academia:
+        return academia
+    # Los eventos comerciales históricos no tienen academia LMS. Su enlace
+    # público incluye la marca completa, p.ej. /e/conquer-blocks-latam/.
+    for texto in (event_type.slug_equipo, event_type.nombre):
+        slug = f'-{slugify(texto or "")}-'
+        marcas = {code: marca for marca, code in SCHOOL_SLUG_TO_CODE.items()
+                  if f'-{marca}-' in slug}
+        if len(marcas) == 1:
+            return next(iter(marcas.values()))
+    return ''
+
+
+def build_schedule_ctx(reserva, *, para_meta=False):
     """Construye un SimpleNamespace con los atributos que esperan los servicios
     de conversión (portados de funnels/apps/schedules/services)."""
     prellamada = getattr(reserva, 'prellamada', None)
-    lead = find_lead_for_reserva(reserva, prellamada)
-
     funnel = prellamada.funnel if prellamada else None
-    escuela = funnel.escuela if funnel else (lead.school if lead else '')
+    escuela = funnel.escuela if funnel else ''
+    if para_meta and not escuela and reserva.event_type_id:
+        escuela = _escuela_del_evento(reserva.event_type)
+    filtro = _school_code_from_escuela(escuela) if para_meta else None
+    lead = find_lead_for_reserva(reserva, prellamada, filtro)
+    escuela = escuela or (lead.school if lead else '')
     region_code = (funnel.region if funnel else '') or ''
 
     school_code = _school_code_from_escuela(escuela)

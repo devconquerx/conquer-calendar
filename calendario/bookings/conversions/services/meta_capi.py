@@ -18,7 +18,7 @@ API_VERSION = 'v21.0'
 
 def push_schedule(reserva):
     """Send Schedule event to Meta Conversions API."""
-    s = build_schedule_ctx(reserva)
+    s = build_schedule_ctx(reserva, para_meta=True)
     school_code = s.school_code
     if reserva.es_reagendamiento and school_code in ('cb', 'cl'):
         return

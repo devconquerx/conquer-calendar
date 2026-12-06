@@ -18,6 +18,8 @@ from django.test import TestCase
 from django.urls import reverse
 
 from calendario.bookings.conversions.services.utils import build_schedule_ctx
+from calendario.bookings.conversions.services.meta_capi import push_schedule
+from calendario.leads.models import Lead, ConversionLog
 from calendario.bookings.models import Reserva
 from tests.factories import crear_disponibilidad, crear_event_type, crear_host, slot_futuro
 
@@ -74,3 +76,27 @@ class PrefillSetterPreEmailTest(TestCase):
         self.assertEqual(primera.setter, datos['setter'])
         self.assertEqual(self.client.post(url, datos).status_code, 302)
         self.assertEqual(build_schedule_ctx(Reserva.objects.get()).event_id, primera.event_id)
+
+    @patch('calendario.bookings.conversions.services.meta_capi.requests.post')
+    @patch('calendario.bookings.conversions.services.meta_capi.meta_access_token', return_value='test')
+    @patch('calendario.bookings.services.hay_conflicto_calendario', return_value=False)
+    def test_pixel_del_evento_no_del_ultimo_lead_con_el_mismo_email(self, _conflicto, token, post):
+        self.event_type.slug_equipo = 'conquer-blocks-latam'
+        self.event_type.save(update_fields=['slug_equipo'])
+        email = 'directa@example.com'
+        Lead.objects.create(email=email, school='conquer-languages', _fbp='otra-marca')
+        url = reverse('public_team:booking_submit', kwargs={'slug_equipo': self.event_type.slug_equipo})
+        self.assertEqual(self.client.post(url, {
+            'inicio_utc': slot_futuro().isoformat(), 'nombre_invitado': 'Reserva directa',
+            'email_invitado': email, 'telefono_invitado': '+34600123456',
+        }).status_code, 302)
+        reserva = Reserva.objects.get()
+        post.return_value.status_code = 200
+        post.return_value.text = '{"events_received":1}'
+        push_schedule(reserva)
+        token.assert_called_once_with('cb')
+        self.assertIn('/921361326426436/events', post.call_args.args[0])
+        evento = post.call_args.kwargs['json']['data'][0]
+        self.assertEqual(evento['event_id'], reserva.event_id)
+        self.assertNotIn('fbp', evento['user_data'])
+        self.assertIsNone(ConversionLog.objects.get(reserva=reserva, platform='meta').lead_id)
