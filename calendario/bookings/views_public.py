@@ -1,5 +1,6 @@
 import calendar as cal_module
 from datetime import date, datetime, timedelta
+from uuid import uuid4
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from django.db import transaction
@@ -597,6 +598,9 @@ class TeamBookingFormView(View):
                 tracking={
                     'url': form.cleaned_data.get('url', ''),
                     'setter': form.cleaned_data.get('setter', ''),
+                    # El enlace directo no pasa por el funnel. Schedule necesita
+                    # su propio ID incluso cuando el invitado ya tiene un Lead.
+                    'event_id': str(uuid4()),
                 },
                 alumno_lms_uid=_uid_alumno(invitado),
             )

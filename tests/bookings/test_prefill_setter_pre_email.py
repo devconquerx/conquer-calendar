@@ -11,10 +11,15 @@ el dato se perdía en la primera pantalla: la Reserva se creaba sin setter y el
 payload de IngestSchedule omitía `setter_pre_email` (push_schedule descarta los
 None), de modo que el CRM no tenía a quién atribuir la llamada.
 """
+from unittest.mock import patch
+from uuid import UUID
+
 from django.test import TestCase
 from django.urls import reverse
 
-from tests.factories import crear_disponibilidad, crear_event_type, crear_host
+from calendario.bookings.conversions.services.utils import build_schedule_ctx
+from calendario.bookings.models import Reserva
+from tests.factories import crear_disponibilidad, crear_event_type, crear_host, slot_futuro
 
 
 class PrefillSetterPreEmailTest(TestCase):
@@ -52,3 +57,20 @@ class PrefillSetterPreEmailTest(TestCase):
         resp = self.client.get(self.url())
 
         self.assertEqual(resp.context['setter'], '')
+
+    @patch('calendario.bookings.services.hay_conflicto_calendario', return_value=False)
+    def test_schedule_directo_tiene_id_propio_y_lo_conserva_al_reintentar(self, _conflicto):
+        url = reverse('public_team:booking_submit', kwargs={'slug_equipo': self.event_type.slug_equipo})
+        datos = {
+            'inicio_utc': slot_futuro().isoformat(),
+            'nombre_invitado': 'Reserva directa',
+            'email_invitado': 'directa@example.com',
+            'telefono_invitado': '+34600123456',
+            'setter': 'setter.prueba',
+        }
+        self.assertEqual(self.client.post(url, datos).status_code, 302)
+        primera = Reserva.objects.get()
+        self.assertEqual(UUID(primera.event_id).version, 4)
+        self.assertEqual(primera.setter, datos['setter'])
+        self.assertEqual(self.client.post(url, datos).status_code, 302)
+        self.assertEqual(build_schedule_ctx(Reserva.objects.get()).event_id, primera.event_id)
