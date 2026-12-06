@@ -69,7 +69,7 @@ class IpEnLosEnviosTests(TestCase):
 
     def test_schedule_meta_manda_la_ipv6(self):
         lead = _lead(ipv6_address=IPV6)
-        reserva = SimpleNamespace(pk=1)
+        reserva = SimpleNamespace(pk=1, meta_directo=None, es_reagendamiento=False)
         with patch.object(sched_meta, 'build_schedule_ctx', return_value=_ctx(lead)), \
              patch.object(sched_meta, 'ConversionLog'), \
              patch.object(sched_meta.requests, 'post', return_value=_resp()) as post:

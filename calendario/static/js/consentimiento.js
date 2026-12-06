@@ -51,6 +51,7 @@
   // ---------------------------------------------------------------- difusión
 
   function comunicar(c) {
+    w.cqxMarketingPermitido = !!c.marketing;
     var conceder = function (b) { return b ? 'granted' : 'denied'; };
     gtag('consent', 'update', {
       ad_storage: conceder(c.marketing),

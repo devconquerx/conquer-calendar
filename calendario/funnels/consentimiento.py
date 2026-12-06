@@ -269,6 +269,7 @@ def contexto(request, escuela=None):
     m = marca(escuela)
     return {
         'aplica': aplica(request),
+        'marketing_permitido': permite_marketing(request),
         'modo': modo(request),
         'explicito': modo(request) == 'explicito',
         'forzado': forzado(request),

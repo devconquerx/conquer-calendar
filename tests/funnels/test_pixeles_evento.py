@@ -156,11 +156,9 @@ class MetaYTikTokEsperanAlPermisoTest(TestCase):
         consent_js = (RAIZ / 'calendario' / 'static' / 'js' / 'consentimiento.js').read_text(encoding='utf-8')
         self.assertIn("new CustomEvent('cqx:consent'", consent_js)
 
-    def test_los_eventos_pendientes_no_se_pierden(self):
-        # Si alguien se registra antes de aceptar, el evento sale en cuanto
-        # acepte en vez de perderse.
-        self.assertIn('pendientes.push(fn)', JS)
-        self.assertIn('cola.forEach', JS)
+    def test_no_reproduce_registros_anteriores_al_permiso(self):
+        self.assertNotIn('pendientes.push', JS)
+        self.assertIn('if (marketing)', JS[JS.index('lead: function'):])
 
 
 class NoSeCargaEnElHeadTest(TestCase):

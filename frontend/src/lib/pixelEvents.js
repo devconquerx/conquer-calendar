@@ -24,6 +24,7 @@ import { normalizeSchool } from './pixelConfig'
 // ---------------------------------------------------------------------------
 
 export function pushToDataLayer(data) {
+  if (window.cqxMarketingPermitido === false) return
   window.dataLayer = window.dataLayer || []
   window.dataLayer.push(data)
 }

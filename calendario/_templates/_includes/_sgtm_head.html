@@ -36,20 +36,24 @@
     w.cqxLegalPageViewEventId = 'pv.' + Date.now() + '.' + Math.random().toString(36).slice(2, 10);
   }
   {% endif %}
-  w[l].push({ 'gtm.start': new Date().getTime(), event: 'gtm.js' });
   var domain = '{{ gtm.loader_domain }}', path = '{{ gtm.loader_path }}', st = '{{ gtm.st }}';
   var evs = ['pointerdown', 'keydown', 'touchstart', 'scroll', 'mousemove'];
   var loaded = false;
   function cleanup() { evs.forEach(function (e) { w.removeEventListener(e, load); }); }
   function load() {
-    if (loaded) return;
+    if (loaded || !w.cqxMarketingPermitido) return;
     loaded = true;
+    w[l].push({ 'gtm.start': new Date().getTime(), event: 'gtm.js' });
     cleanup();
     var f = d.getElementsByTagName(s)[0], j = d.createElement(s), dl = l != 'dataLayer' ? '&l=' + l : '';
     j.async = true;
     j.src = 'https://' + domain + '/' + path + '?st=' + st + dl;
     f.parentNode.insertBefore(j, f);
   }
+  w.addEventListener('cqx:consent', function (event) {
+    if (event.detail.marketing) load();
+    else if (loaded) w.location.reload();
+  });
   // Primer gesto del usuario → carga inmediata. Respaldo en idle (timeout 3.5s)
   // para quien no interactúa, de modo que el page-view igual se dispare pronto.
   evs.forEach(function (e) { w.addEventListener(e, load, { passive: true }); });

@@ -108,31 +108,25 @@
   // ------------------------------------------------- permiso de marketing
 
   var marketing = false;
-  var pendientes = [];
-
-  function conMarketing(fn) {
-    if (marketing) { fn(); return; }
-    pendientes.push(fn);
-  }
-
   function concederMarketing() {
     if (marketing) return;
     marketing = true;
     cargarMeta();
     cargarTikTok();
-    var cola = pendientes;
-    pendientes = [];
-    cola.forEach(function (fn) { fn(); });
   }
 
   /* consentimiento.js avisa con `cqx:consent` cada vez que hay decisión: la
      guardada al cargar, la implícita de LATAM/US y la del botón en la UE. */
   w.addEventListener('cqx:consent', function (ev) {
     if (ev.detail && ev.detail.marketing) concederMarketing();
+    else if (marketing) {
+      marketing = false;
+      w.location.reload();
+    }
   });
   // Por si la decisión ya estaba tomada antes de que este script se ejecutara.
   var yaDecidido = w.cqxConsent && w.cqxConsent.estado && w.cqxConsent.estado();
-  if (yaDecidido && yaDecidido.m) concederMarketing();
+  if (w.cqxMarketingPermitido || (yaDecidido && yaDecidido.m)) concederMarketing();
 
   // ----------------------------------------------------- carga diferida
 
@@ -161,8 +155,7 @@
      * datos: { event_id, email, telefono, nombre }
      *
      * Google se dispara siempre (Consent Mode decide si puede cookiear); Meta y
-     * TikTok, solo con permiso de marketing — si aún no lo hay, quedan
-     * encolados y salen en cuanto se concede, no se pierden.
+     * TikTok, solo con permiso de marketing en el momento del registro.
      */
     lead: function (datos) {
       datos = datos || {};
@@ -177,7 +170,7 @@
         });
       }
 
-      conMarketing(function () {
+      if (marketing) {
         if (w.fbq && CFG.evento_meta) {
           /* Advanced matching: se reinicia el píxel con los datos del
              registro (Meta los hashea en el navegador) antes de mandar el
@@ -200,7 +193,7 @@
             content_name: 'Registro lanzamiento',
           }, { event_id: datos.event_id || undefined });
         }
-      });
+      }
     },
   };
 })(window, document);

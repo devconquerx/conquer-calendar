@@ -12,6 +12,7 @@
     if (!guardado) return inicial;
     return guardado[categoria] === 1 ? 'granted' : 'denied';
   }
+  w.cqxMarketingPermitido = permiso('m') === 'granted';
   gtag('consent', 'default', {
     ad_storage: permiso('m'),
     ad_user_data: permiso('m'),

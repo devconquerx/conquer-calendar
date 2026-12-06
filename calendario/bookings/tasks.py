@@ -35,6 +35,8 @@ def process_schedule_meta_capi(self, reserva_id):
     from .conversions.services import meta_capi
 
     reserva = Reserva.objects.get(pk=reserva_id)
+    if reserva.marketing_permitido is False:
+        return
     meta_capi.push_schedule(reserva)
     reserva.tags.add('sch_meta_capi_done')
     logger.info('Reserva %s: sch_meta_capi_done', reserva_id)
@@ -46,6 +48,8 @@ def process_schedule_tiktok_events(self, reserva_id):
     from .conversions.services import tiktok_events
 
     reserva = Reserva.objects.get(pk=reserva_id)
+    if reserva.marketing_permitido is False:
+        return
     tiktok_events.push_schedule(reserva)
     reserva.tags.add('sch_tiktok_events_done')
     logger.info('Reserva %s: sch_tiktok_events_done', reserva_id)
@@ -57,6 +61,8 @@ def process_schedule_google_ads(self, reserva_id):
     from .conversions.services import google_ads
 
     reserva = Reserva.objects.get(pk=reserva_id)
+    if reserva.marketing_permitido is False:
+        return
     google_ads.push_schedule(reserva)
     reserva.tags.add('sch_google_ads_done')
     logger.info('Reserva %s: sch_google_ads_done', reserva_id)
@@ -264,14 +270,14 @@ def dispatch_schedule_tasks(reserva_id):
         # Conquer Legal: Google Ads/TikTok van por el server container de sGTM
         # (empujarlos también por API los duplicaría). Meta sí va por API, con
         # el token de su negocio (META_ACCESS_TOKEN_LEGAL); ver dispatch_lead_tasks.
-        if (s.school_code or '') == 'cg':
+        if (s.school_code or '') == 'cg' or reserva.marketing_permitido is False:
             tiktok_on = google_on = False
 
         # Meta va para TODAS las reservas Schedule, vengan de donde vengan, igual
         # que el Lead (ver dispatch_lead_tasks): el píxel dispara el Schedule de
         # todas, y el envío por servidor es su respaldo y su deduplicación por
         # event_id. TikTok y Google Ads siguen por fuente.
-        if reserva.meta_directo is None:
+        if reserva.meta_directo is None and reserva.marketing_permitido is not False:
             process_schedule_meta_capi.delay(reserva_id)
         if tiktok_on:
             process_schedule_tiktok_events.delay(reserva_id)
@@ -368,11 +374,11 @@ def sweep_incomplete_reservas():
 
             # Mismo gate que dispatch_schedule_tasks: Legal manda Meta por API;
             # Google Ads/TikTok van por el server container de sGTM.
-            if (s.school_code or '') == 'cg':
+            if (s.school_code or '') == 'cg' or reserva.marketing_permitido is False:
                 tiktok_on = google_on = False
 
             # Meta para todas las reservas Schedule (ver dispatch_schedule_tasks).
-            if (reserva.meta_directo not in ('', 'pendiente')
+            if (reserva.marketing_permitido is not False and reserva.meta_directo not in ('', 'pendiente')
                     and 'sch_meta_capi_done' not in tag_names and 'sch_meta_capi_failed' not in tag_names):
                 process_schedule_meta_capi.delay(reserva.pk)
                 requeued += 1

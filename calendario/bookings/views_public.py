@@ -606,6 +606,7 @@ class TeamBookingFormView(View):
                 timezone_invitado=str(tz_visitante),
                 tracking={
                     'url': form.cleaned_data.get('url', ''),
+                    'marketing_permitido': consentimiento.permite_marketing(request),
                     'setter': form.cleaned_data.get('setter', ''),
                     # El enlace directo no pasa por el funnel. Schedule necesita
                     # su propio ID incluso cuando el invitado ya tiene un Lead.

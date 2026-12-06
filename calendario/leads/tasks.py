@@ -32,6 +32,8 @@ def process_meta_capi(self, lead_id, esperas=0):
     from calendario.leads.services import meta_capi
 
     lead = Lead.objects.get(pk=lead_id)
+    if lead.marketing_permitido is False:
+        return
     meta_capi.push_lead(lead)
     lead.tags.add('meta_capi_done')
     logger.info('Lead %s: meta_capi_done', lead_id)
@@ -43,6 +45,8 @@ def process_tiktok_events(self, lead_id):
     from calendario.leads.services import tiktok_events
 
     lead = Lead.objects.get(pk=lead_id)
+    if lead.marketing_permitido is False:
+        return
     tiktok_events.push_lead(lead)
     lead.tags.add('tiktok_events_done')
     logger.info('Lead %s: tiktok_events_done', lead_id)
@@ -54,6 +58,8 @@ def process_google_ads(self, lead_id):
     from calendario.leads.services import google_ads
 
     lead = Lead.objects.get(pk=lead_id)
+    if lead.marketing_permitido is False:
+        return
     google_ads.push_lead(lead)
     lead.tags.add('google_ads_done')
     logger.info('Lead %s: google_ads_done', lead_id)
@@ -207,11 +213,12 @@ def dispatch_lead_tasks(lead_id):
 
     # Meta CAPI va para TODOS los leads de landings con pixel (cualquier fuente),
     # igual que el CRM viejo — no solo los de MetaAds (paridad y dedup del pixel).
-    if fires_pixel_lead(lead) or is_from_meta(lead):
+    permite_ads = lead.marketing_permitido is not False
+    if permite_ads and (fires_pixel_lead(lead) or is_from_meta(lead)):
         process_meta_capi.delay(lead_id)
-    if not es_legal and is_from_tiktok(lead):
+    if permite_ads and not es_legal and is_from_tiktok(lead):
         process_tiktok_events.delay(lead_id)
-    if not es_legal and is_from_google(lead):
+    if permite_ads and not es_legal and is_from_google(lead):
         process_google_ads.delay(lead_id)
     # Respond.io: las etiquetas de lead (lead-<ABBR>, <ABBR>, región) se asignan
     # al crear el lead, tenga teléfono o no. Si llega sin teléfono, el contacto se
@@ -275,15 +282,16 @@ def sweep_incomplete_leads():
         # Google Ads/TikTok van por el server container de sGTM.
         es_legal = get_school_code(lead) == 'cg'
 
-        if (fires_pixel_lead(lead) or is_from_meta(lead)) and 'meta_capi_done' not in tag_names and 'meta_capi_failed' not in tag_names:
+        permite_ads = lead.marketing_permitido is not False
+        if permite_ads and (fires_pixel_lead(lead) or is_from_meta(lead)) and 'meta_capi_done' not in tag_names and 'meta_capi_failed' not in tag_names:
             process_meta_capi.delay(lead.pk)
             requeued += 1
 
-        if not es_legal and is_from_tiktok(lead) and 'tiktok_events_done' not in tag_names and 'tiktok_events_failed' not in tag_names:
+        if permite_ads and not es_legal and is_from_tiktok(lead) and 'tiktok_events_done' not in tag_names and 'tiktok_events_failed' not in tag_names:
             process_tiktok_events.delay(lead.pk)
             requeued += 1
 
-        if not es_legal and is_from_google(lead) and 'google_ads_done' not in tag_names and 'google_ads_failed' not in tag_names:
+        if permite_ads and not es_legal and is_from_google(lead) and 'google_ads_done' not in tag_names and 'google_ads_failed' not in tag_names:
             process_google_ads.delay(lead.pk)
             requeued += 1
 

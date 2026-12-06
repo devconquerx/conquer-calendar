@@ -41,12 +41,19 @@ def _push_schedule(ctx):
     with patch.object(sched_meta, 'build_schedule_ctx', return_value=ctx), \
          patch.object(sched_meta, 'ConversionLog'), \
          patch.object(sched_meta.requests, 'post', return_value=_resp()) as post:
-        sched_meta.push_schedule(SimpleNamespace(pk=999))
+        sched_meta.push_schedule(SimpleNamespace(pk=999, meta_directo=None, es_reagendamiento=False))
     return post.call_args.kwargs['json']['data'][0]['user_data']
 
 
 @override_settings(META_ACCESS_TOKEN='token')
 class ExternalIdTests(TestCase):
+    def test_sin_permiso_no_se_envia_ni_en_un_reintento_manual(self):
+        lead = _lead(marketing_permitido=False)
+        with patch.object(lead_meta, 'push_lead') as enviar:
+            tasks.process_meta_capi(lead.pk)
+        enviar.assert_not_called()
+        self.assertFalse(lead.tags.filter(name='meta_capi_done').exists())
+
 
     def test_lead_a_meta_lleva_el_journey_id(self):
         lead = _lead(journey_id=JOURNEY, crm_lead_register_id=3529662)

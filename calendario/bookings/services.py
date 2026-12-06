@@ -1165,6 +1165,7 @@ def crear_reserva(event_type, inicio_utc, nombre_invitado, email_invitado,
             alumno_lms_uid=alumno_lms_uid or '',
             es_reagendamiento=es_reagendamiento,
             meta_directo=meta_directo,
+            marketing_permitido=tracking.get('marketing_permitido') if isinstance(tracking, dict) else None,
             **_tracking_kwargs(tracking),
         ))
         et_id = et.pk
@@ -1249,6 +1250,8 @@ def reemplazar_reserva(reserva_vieja_pk, event_type, inicio_utc, nombre_invitado
             tracking_previo = tracking
         else:
             tracking_previo = {f: getattr(vieja, f, '') for f in RESERVA_TRACKING_FIELDS} if vieja else None
+            if vieja:
+                tracking_previo['marketing_permitido'] = vieja.marketing_permitido
         return crear_reserva(
             event_type=event_type,
             inicio_utc=inicio_utc,

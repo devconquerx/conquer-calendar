@@ -148,6 +148,8 @@ def register_lead(request):
         if repetido:
             return JsonResponse({'status': 'ok', 'id': repetido.id})
 
+    from calendario.funnels.consentimiento import permite_marketing
+    fields['marketing_permitido'] = permite_marketing(request)
     fields['ip_address'] = _get_client_ip(request)
     fields['date_submitted'] = timezone.now()
 

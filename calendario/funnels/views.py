@@ -334,6 +334,8 @@ class ReservarView(View):
         if not schedule_event_id and funnel.escuela in ('conquer-blocks', 'conquer-languages'):
             schedule_event_id = str(uuid.uuid4())
         tracking_reserva = dict(prellamada.tracking or {})
+        from .consentimiento import permite_marketing
+        tracking_reserva['marketing_permitido'] = permite_marketing(request)
         if schedule_event_id:
             tracking_reserva['event_id'] = schedule_event_id
 
