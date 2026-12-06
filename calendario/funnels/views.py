@@ -331,13 +331,12 @@ class ReservarView(View):
         # flujo viejo (Make lo extraía del utm_term de Calendly). La Prellamada
         # conserva el event_id del journey (paridad con el PreSchedule viejo).
         schedule_event_id = (body.get('schedule_event_id') or '').strip()
-        if not schedule_event_id and funnel.escuela in ('conquer-blocks', 'conquer-languages'):
+        if not schedule_event_id:
             schedule_event_id = str(uuid.uuid4())
         tracking_reserva = dict(prellamada.tracking or {})
         from .consentimiento import permite_marketing
         tracking_reserva['marketing_permitido'] = permite_marketing(request)
-        if schedule_event_id:
-            tracking_reserva['event_id'] = schedule_event_id
+        tracking_reserva['event_id'] = schedule_event_id
 
         # Reemplazo del duplicado: el front lo manda cuando el visitante acepta
         # en el modal "ya tienes una reserva". Es el confirmacion_token de la
@@ -433,7 +432,7 @@ class ReservarView(View):
             'ok': True,
             'confirmacion_token': str(reserva.confirmacion_token),
             'schedule_event_id': reserva.event_id,
-            'emitir_schedule': not reserva.es_reagendamiento,
+            'emitir_schedule': not reserva.es_reagendamiento and reserva.marketing_permitido is not False,
             # Closer sin setter en LATAM: la confirmación pide confirmar por WhatsApp
             'confirmar_whatsapp': confirmar_por_whatsapp(funnel, reserva),
         })

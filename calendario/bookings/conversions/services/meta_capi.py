@@ -22,7 +22,7 @@ def push_schedule(reserva):
     school_code = s.school_code if reserva.meta_directo is None else reserva.meta_directo
     if reserva.meta_directo is not None and school_code not in SCHOOL_PIXEL_META:
         return
-    if reserva.es_reagendamiento and school_code in ('cb', 'cl'):
+    if reserva.es_reagendamiento:
         return
     pixel_id = SCHOOL_PIXEL_META.get(school_code)
     if not pixel_id:

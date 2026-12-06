@@ -72,6 +72,7 @@ class ReservarDuplicadoFunnelTest(TestCase):
     @patch('calendario.bookings.services.cancelar_evento_google')
     @patch('calendario.bookings.services.crear_evento_google')
     def test_reemplazar_cancela_la_vieja_y_crea_la_nueva(self, _ev, _cancel, _conf, _mail):
+        self.client.cookies['cqx_consent'] = '{"v":1,"m":1}'
         primera = self._post(slot_futuro(), schedule_event_id='reserva-A').json()
         self.assertTrue(primera['emitir_schedule'])
         self.assertEqual(primera['schedule_event_id'], 'reserva-A')

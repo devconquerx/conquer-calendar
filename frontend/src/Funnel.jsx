@@ -191,7 +191,7 @@ export default function Funnel({ slug, escuela: escuelaProp = '', confirmationUr
     const params = new URLSearchParams(window.location.search)
     params.set('event_id', tracking.eventId)
     params.set('journey_id', tracking.journeyId)
-    if (['conquerblocks', 'conquerlanguages'].includes(theme.id)) {
+    if (window.cqxMarketingPermitido !== false) {
       // Calendly devuelve el UUID; el ID enviado en su utm_term es el del
       // formulario. Para el calendario propio manda el ID persistido en la reserva.
       const id = typeof result === 'string' ? scheduleEventId

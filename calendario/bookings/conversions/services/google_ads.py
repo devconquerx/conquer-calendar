@@ -19,6 +19,8 @@ logger = logging.getLogger(__name__)
 
 def push_schedule(reserva):
     """Send schedule conversion to Google Ads via REST API."""
+    if reserva.es_reagendamiento:
+        return
     s = build_schedule_ctx(reserva)
     school_code = s.school_code
     customer_id = SCHOOL_CUSTOMER_GOOGLE.get(school_code)

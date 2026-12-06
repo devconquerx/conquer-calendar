@@ -16,6 +16,8 @@ API_URL = 'https://business-api.tiktok.com/open_api/v1.3/event/track/'
 
 def push_schedule(reserva):
     """Send Schedule event to TikTok Events API."""
+    if reserva.es_reagendamiento:
+        return
     s = build_schedule_ctx(reserva)
     school_code = s.school_code
     config = SCHOOL_PIXEL_TIKTOK.get(school_code)

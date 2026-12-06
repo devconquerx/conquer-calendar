@@ -49,7 +49,7 @@ export default function Confirmation({ escuela = '', slug = '', search }) {
      solo existe en las confirmaciones paperboard (Blocks, Legal, Finance). */
   const isPaper = !!theme.paperboard && !!theme.confirmation?.paso1Badge
   const assets = theme.assets
-  const { eventId, journeyId } = useTracking()
+  const { journeyId } = useTracking()
 
   // Vista previa de la página (`?vista_previa=1`): se enseña sin disparar el
   // Schedule, para poder mirarla en producción sin ensuciar las conversiones.
@@ -57,26 +57,18 @@ export default function Confirmation({ escuela = '', slug = '', search }) {
 
   useEffect(() => {
     if (vistaPrevia) return
-    if (['conquerblocks', 'conquerlanguages'].includes(baseTheme.id)) {
-      const id = consumeConfirmedSchedule(search ?? window.location.search)
-      if (id) {
-        window.cqxConfirmedScheduleId = id
-        window.dispatchEvent(new Event('cqx:schedule-confirmado'))
-      }
-    }
+    const id = consumeConfirmedSchedule(search ?? window.location.search)
+    if (!id || window.cqxMarketingPermitido === false) return
     const calendlyEventUuid =
       leer('cqx_calendly_event_uuid') || ''
-    const scheduleEventId =
-      leer('cqx_schedule_event_id') || ''
-
     fireAllSchedule({
-      eventId,
+      eventId: id,
       journeyId,
       schoolSlug: escuela,
       calendlyEventUuid,
-      scheduleEventId,
+      scheduleEventId: id,
     })
-  }, [eventId, journeyId, escuela, vistaPrevia, baseTheme.id, search])
+  }, [journeyId, escuela, vistaPrevia, search])
 
   // Rediseño Conquer Lab: solo con `?diseno=lab` (llega en el query desde el
   // StepForm) y si la marca trae su bloque `lab`. El Schedule de arriba se
