@@ -19,7 +19,9 @@ API_VERSION = 'v21.0'
 def push_schedule(reserva):
     """Send Schedule event to Meta Conversions API."""
     s = build_schedule_ctx(reserva, para_meta=True)
-    school_code = s.school_code
+    school_code = s.school_code if reserva.meta_directo is None else reserva.meta_directo
+    if reserva.meta_directo is not None and school_code not in SCHOOL_PIXEL_META:
+        return
     if reserva.es_reagendamiento and school_code in ('cb', 'cl'):
         return
     pixel_id = SCHOOL_PIXEL_META.get(school_code)

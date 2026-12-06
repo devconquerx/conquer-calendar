@@ -542,9 +542,7 @@ class LosDosModelosTest(TestCase):
         self.assertIn('Al continuar navegando, aceptas su uso', html)
         self.assertIn('>Configurar<', html)
         self.assertIn('>Entendido<', html)
-        # Sin «Rechazar»: ahí el modelo no es de permiso previo, y para
-        # retirarlo está «Configurar» y el icono que queda después.
-        self.assertNotIn('>Rechazar<', html)
+        self.assertIn('>Rechazar<', html)
 
     def test_solo_europa_arranca_denegando(self):
         self.assertIn("var explicito = true", self._html('ES'))

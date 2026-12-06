@@ -271,7 +271,8 @@ def dispatch_schedule_tasks(reserva_id):
         # que el Lead (ver dispatch_lead_tasks): el píxel dispara el Schedule de
         # todas, y el envío por servidor es su respaldo y su deduplicación por
         # event_id. TikTok y Google Ads siguen por fuente.
-        process_schedule_meta_capi.delay(reserva_id)
+        if reserva.meta_directo is None:
+            process_schedule_meta_capi.delay(reserva_id)
         if tiktok_on:
             process_schedule_tiktok_events.delay(reserva_id)
         if google_on:
@@ -371,7 +372,8 @@ def sweep_incomplete_reservas():
                 tiktok_on = google_on = False
 
             # Meta para todas las reservas Schedule (ver dispatch_schedule_tasks).
-            if 'sch_meta_capi_done' not in tag_names and 'sch_meta_capi_failed' not in tag_names:
+            if (reserva.meta_directo not in ('', 'pendiente')
+                    and 'sch_meta_capi_done' not in tag_names and 'sch_meta_capi_failed' not in tag_names):
                 process_schedule_meta_capi.delay(reserva.pk)
                 requeued += 1
             if tiktok_on and 'sch_tiktok_events_done' not in tag_names and 'sch_tiktok_events_failed' not in tag_names:

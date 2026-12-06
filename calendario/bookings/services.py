@@ -1021,7 +1021,7 @@ def _comprobar_bloqueo(email_invitado, telefono_invitado=''):
 
 def crear_reserva(event_type, inicio_utc, nombre_invitado, email_invitado,
                   telefono_invitado='', notas='', timezone_invitado='', tracking=None,
-                  alumno_lms_uid='', es_reagendamiento=False):
+                  alumno_lms_uid='', es_reagendamiento=False, meta_directo=None):
     """
     Crea una reserva eligiendo automáticamente un host del pool (round-robin
     least-loaded). Lock sobre la fila EventType para serializar concurrentes
@@ -1164,6 +1164,7 @@ def crear_reserva(event_type, inicio_utc, nombre_invitado, email_invitado,
             permite_overbooking=abierta,
             alumno_lms_uid=alumno_lms_uid or '',
             es_reagendamiento=es_reagendamiento,
+            meta_directo=meta_directo,
             **_tracking_kwargs(tracking),
         ))
         et_id = et.pk
@@ -1258,6 +1259,7 @@ def reemplazar_reserva(reserva_vieja_pk, event_type, inicio_utc, nombre_invitado
             timezone_invitado=timezone_invitado,
             tracking=tracking_previo,
             es_reagendamiento=vieja is not None,
+            meta_directo='' if vieja and vieja.meta_directo is not None else None,
             # Al reagendar sigue siendo el mismo alumno: a esta vista se llega
             # por el enlace del correo, sin token del LMS, así que el uid solo
             # puede venir de la reserva original.

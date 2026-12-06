@@ -30,6 +30,7 @@ que sería repetir el envío como un GET.
 {% endblock head_inicio %}
 
 {% block layout %}
+{% if consentimiento_directo %}{% include "_includes/_consentimiento.html" with consentimiento=consentimiento_directo %}{% endif %}
 {% load static django_vite %}
 <link rel="stylesheet" href="{% static 'css/fonts.css' %}">
 {% comment %}

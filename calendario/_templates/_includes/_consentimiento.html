@@ -21,24 +21,7 @@
   var aplica = {{ consentimiento.aplica|yesno:"true,false" }};
   var explicito = {{ consentimiento.explicito|yesno:"true,false" }};
   var forzar = {{ consentimiento.forzado|yesno:"true,false" }};   // ?debug=1
-  var guardado = document.cookie.indexOf('cqx_consent=') !== -1 && !forzar;
-
-  // Aquí está la diferencia legal entre las dos regiones. Donde hace falta
-  // permiso previo (RGPD) se deniega hasta que el visitante pulse; donde el
-  // consentimiento es implícito se concede desde el principio y el aviso solo
-  // informa. `wait_for_update` le da a la interfaz medio segundo para responder
-  // antes de que las etiquetas decidan por su cuenta.
-  var inicial = (explicito && !guardado) ? 'denied' : 'granted';
-  gtag('consent', 'default', {
-    ad_storage: inicial,
-    ad_user_data: inicial,
-    ad_personalization: inicial,
-    analytics_storage: inicial,
-    personalization_storage: inicial,
-    functionality_storage: 'granted',
-    security_storage: 'granted',
-    wait_for_update: 500,
-  });
+{% include "_includes/_consentimiento_inicial.js" %}
 
   /* Cookiebot no se carga en estas páginas. No está en nuestro código: lo
      inyecta el contenedor de GTM, que también sirve las páginas de Webflow, así

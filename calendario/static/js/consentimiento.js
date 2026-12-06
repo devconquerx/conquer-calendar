@@ -18,6 +18,7 @@
 (function (w, d) {
   var COOKIE = 'cqx_consent';
   var cfg = w.__CONSENTIMIENTO__ || {};
+  var quitarEscuchas = function () {};
   var caja = d.getElementById('cqx-consent');
   if (!caja) return;
 
@@ -118,6 +119,7 @@
   }
 
   function decidir(c) {
+    quitarEscuchas();
     guardar(c);
     comunicar(c);
     ocultar();
@@ -187,12 +189,11 @@
     if (!cfg.aplica) return;
     mostrar();
     var cerrarPorNavegar = function () {
-      quitarEscuchas();
       // Si abrió el panel a elegir, no se le cierra por debajo.
       if (panel && !panel.hidden) return;
       decidir(todas(true));
     };
-    var quitarEscuchas = function () {
+    quitarEscuchas = function () {
       w.removeEventListener('scroll', alHacerScroll);
       d.removeEventListener('click', alPulsarFuera, true);
     };

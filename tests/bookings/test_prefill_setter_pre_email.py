@@ -14,7 +14,7 @@ None), de modo que el CRM no tenía a quién atribuir la llamada.
 from unittest.mock import patch
 from uuid import UUID
 
-from django.test import TestCase
+from django.test import Client, TestCase
 from django.urls import reverse
 
 from calendario.bookings.conversions.services.utils import build_schedule_ctx
@@ -82,15 +82,25 @@ class PrefillSetterPreEmailTest(TestCase):
     @patch('calendario.bookings.services.hay_conflicto_calendario', return_value=False)
     def test_pixel_del_evento_no_del_ultimo_lead_con_el_mismo_email(self, _conflicto, token, post):
         self.event_type.slug_equipo = 'conquer-blocks-latam'
-        self.event_type.save(update_fields=['slug_equipo'])
+        self.event_type.crm_destino = 'schedule'
+        self.event_type.save(update_fields=['slug_equipo', 'crm_destino'])
         email = 'directa@example.com'
         Lead.objects.create(email=email, school='conquer-languages', _fbp='otra-marca')
         url = reverse('public_team:booking_submit', kwargs={'slug_equipo': self.event_type.slug_equipo})
-        self.assertEqual(self.client.post(url, {
+        response = self.client.post(url, {
             'inicio_utc': slot_futuro().isoformat(), 'nombre_invitado': 'Reserva directa',
             'email_invitado': email, 'telefono_invitado': '+34600123456',
-        }).status_code, 302)
+        }, HTTP_X_VISITOR_COUNTRY='MX')
+        self.assertEqual(response.status_code, 302)
         reserva = Reserva.objects.get()
+        push_schedule(reserva)
+        post.assert_not_called()
+        self.assertNotContains(Client().get(response.url), 'facebook.com/tr/')
+        confirmation = self.client.get(response.url, HTTP_X_VISITOR_COUNTRY='MX')
+        self.assertContains(confirmation, 'facebook.com/tr/')
+        self.assertContains(confirmation, reserva.event_id)
+        self.assertNotContains(self.client.get(response.url, HTTP_X_VISITOR_COUNTRY='MX'), 'facebook.com/tr/')
+        reserva.refresh_from_db()
         post.return_value.status_code = 200
         post.return_value.text = '{"events_received":1}'
         push_schedule(reserva)
@@ -100,3 +110,19 @@ class PrefillSetterPreEmailTest(TestCase):
         self.assertEqual(evento['event_id'], reserva.event_id)
         self.assertNotIn('fbp', evento['user_data'])
         self.assertIsNone(ConversionLog.objects.get(reserva=reserva, platform='meta').lead_id)
+
+    @patch('calendario.bookings.conversions.services.meta_capi.requests.post')
+    @patch('calendario.bookings.services.hay_conflicto_calendario', return_value=False)
+    def test_schedule_directo_sin_permiso_no_emite_por_ningun_canal(self, _conflicto, post):
+        self.event_type.crm_destino = 'schedule'
+        self.event_type.save(update_fields=['crm_destino'])
+        url = reverse('public_team:booking_submit', kwargs={'slug_equipo': self.event_type.slug_equipo})
+        response = self.client.post(url, {
+            'inicio_utc': slot_futuro().isoformat(), 'nombre_invitado': 'Reserva directa',
+            'email_invitado': 'directa@example.com', 'telefono_invitado': '+34600123456',
+        }, HTTP_X_VISITOR_COUNTRY='ES')
+        reserva = Reserva.objects.get()
+        self.assertEqual(reserva.meta_directo, '')
+        self.assertNotContains(self.client.get(response.url), 'facebook.com/tr/')
+        push_schedule(reserva)
+        post.assert_not_called()

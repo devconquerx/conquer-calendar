@@ -14,6 +14,9 @@ from django.urls import reverse
 from django.utils.http import urlencode
 
 from calendario.event_types.models import EventType, EnlaceUnico
+from calendario.funnels import consentimiento
+from calendario.leads.services.utils import SCHOOL_PIXEL_META
+from .conversions.services.utils import build_schedule_ctx
 from calendario.users.models import User
 from . import bloqueos, embed
 from .correos import enviar_confirmacion_host, enviar_confirmacion_invitado
@@ -74,6 +77,9 @@ def _render_booking(request, ctx, invitado, event_type, status=200):
     lo que permite desplegarlo en la academia sin cerrar antes el enlace.
     """
     embed.aplicar_embed(ctx, invitado, embed.token_de_request(request))
+    if (request.resolver_match.namespace == 'public_team'
+            and event_type.crm_destino == 'schedule' and event_type.confirmacion_tipo == 'default'):
+        ctx['consentimiento_directo'] = consentimiento.contexto(request)
     if invitado is not None:
         tz_visitante = _tz_visitante(request, ZoneInfo(event_type.host.timezone))
         ctx['aviso_limite'] = _ctx_aviso_limite(event_type, invitado, tz_visitante)
@@ -586,6 +592,9 @@ class TeamBookingFormView(View):
         tz_ref = ZoneInfo(event_type.host.timezone)
         tz_visitante = _tz_visitante(request, tz_ref)
         nombre_final, email_final = _identidad(form, invitado)
+        meta_directo = None
+        if event_type.crm_destino == 'schedule' and event_type.confirmacion_tipo == 'default':
+            meta_directo = 'pendiente' if consentimiento.permite_marketing(request) else ''
         try:
             reserva = crear_reserva(
                 event_type=event_type,
@@ -602,6 +611,7 @@ class TeamBookingFormView(View):
                     # su propio ID incluso cuando el invitado ya tiene un Lead.
                     'event_id': str(uuid4()),
                 },
+                meta_directo=meta_directo,
                 alumno_lms_uid=_uid_alumno(invitado),
             )
         except InvitadoBloqueadoError as e:
@@ -614,7 +624,13 @@ class TeamBookingFormView(View):
             form.add_error(None, str(e))
             return self._render_with_errors(request, event_type, form)
         _avisar_si_es_nueva(reserva)
-        return _redirect_confirmacion(event_type, reserva)
+        response = _redirect_confirmacion(event_type, reserva)
+        if reserva.meta_directo == 'pendiente' and not reserva.reutilizada:
+            response.set_signed_cookie(
+                f'cqx_reserva_{reserva.pk}', reserva.event_id, httponly=True,
+                secure=request.is_secure(), samesite='Lax', path=response.url,
+            )
+        return response
 
     def _render_with_errors(self, request, event_type, form, duplicado=None):
         try:
@@ -691,7 +707,27 @@ class ConfirmacionView(View):
             ),
             'tz_host': tz_display_str,
         }
+        cookie = f'cqx_reserva_{reserva.pk}'
+        if (reserva.meta_directo == 'pendiente' and reserva.event_id
+                and request.get_signed_cookie(cookie, default=None) == reserva.event_id):
+            from .tasks import process_schedule_meta_capi
+
+            escuela = build_schedule_ctx(reserva, para_meta=True).school_code
+            permitido = consentimiento.permite_marketing(request) and escuela in SCHOOL_PIXEL_META
+            reclamada = Reserva.objects.filter(
+                pk=reserva.pk, meta_directo='pendiente', es_reagendamiento=False,
+                estado=Reserva.Estado.CONFIRMADA,
+            ).update(meta_directo=escuela if permitido else '')
+            if reclamada and permitido:
+                # Sin URL del documento: contiene el token privado de la reserva.
+                ctx['schedule_pixel_url'] = 'https://www.facebook.com/tr/?' + urlencode({
+                    'id': SCHOOL_PIXEL_META[escuela], 'ev': 'Schedule', 'eid': reserva.event_id,
+                })
+                transaction.on_commit(lambda: process_schedule_meta_capi.delay(reserva.pk), robust=True)
         resp = render(request, 'pages/public/booking/confirmacion.html', ctx)
+        resp['Cache-Control'] = 'private, no-store'
+        if cookie in request.COOKIES:
+            resp.delete_cookie(cookie, path=request.path)
         # Es la pantalla a la que redirige el POST de reserva, así que dentro
         # del iframe de la academia es lo primero que se ve al terminar: sin
         # esto sale `X-Frame-Options: DENY` y el marco se cae justo después de

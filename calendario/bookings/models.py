@@ -187,6 +187,9 @@ class Reserva(models.Model):
     journey_id = models.CharField(max_length=120, blank=True, default='', db_index=True)
     event_id = models.CharField(max_length=120, blank=True, default='')
     es_reagendamiento = models.BooleanField(default=False)
+    # None: flujo anterior/no directo. En /e/: '' sin permiso, 'pendiente'
+    # hasta la confirmación del navegador y después el código de escuela de Meta.
+    meta_directo = models.CharField(max_length=12, null=True, blank=True)
     # Setter que generó el link directo de preagendamiento (pre_email del User
     # en el CRM, p.ej. "juan.perez"). Viaja como query param `setter` en la URL
     # de /agenda/.../ (lo genera el CRM, equivalente al utm_term=pre_email que

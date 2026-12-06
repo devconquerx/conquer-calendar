@@ -3,6 +3,7 @@
 {% block title %}Reserva confirmada — {% endblock %}
 
 {% block layout %}
+{% if schedule_pixel_url %}<img width="1" height="1" alt="" referrerpolicy="no-referrer" src="{{ schedule_pixel_url }}">{% endif %}
 <link rel="stylesheet" href="{% static 'css/fonts.css' %}">
 <style>
 :root {

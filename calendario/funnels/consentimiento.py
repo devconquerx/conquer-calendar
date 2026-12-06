@@ -38,6 +38,24 @@ cubre guardando la decisión con fecha y versión; lo segundo pasa a ser trabajo
 manual.
 """
 
+import json
+from urllib.parse import unquote
+
+
+def permite_marketing(request):
+    cookie = request.COOKIES.get('cqx_consent')
+    if cookie:
+        try:
+            decision = json.loads(unquote(cookie))
+        except (ValueError, RecursionError):
+            return False
+        if not isinstance(decision, dict):
+            return False
+        if decision.get('v') == VERSION:
+            return decision.get('m') == 1
+    return not _pide_permiso_previo(request)
+
+
 # Países donde se pregunta antes de activar nada.
 #
 # Los 27 del EEE más Islandia, Liechtenstein y Noruega (RGPD por el acuerdo del

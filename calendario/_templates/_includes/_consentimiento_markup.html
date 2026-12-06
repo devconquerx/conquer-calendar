@@ -26,8 +26,8 @@
       </div>
 
       <div class="botones">
-        {% if consentimiento.explicito %}
         <button type="button" id="cqx-rechazar">Rechazar</button>
+        {% if consentimiento.explicito %}
         <button type="button" id="cqx-personalizar" aria-expanded="false" aria-controls="cqx-consent-panel">Personalizar</button>
         <button type="button" id="cqx-aceptar" class="principal">Aceptar todas</button>
         {% else %}

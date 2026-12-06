@@ -38,22 +38,7 @@
 
   var explicito = {{ consentimiento.explicito|yesno:"true,false" }};
   var forzar = {{ consentimiento.forzado|yesno:"true,false" }};   // ?debug=1
-  var guardado = d.cookie.indexOf('cqx_consent=') !== -1 && !forzar;
-
-  // Misma regla que en las páginas de Django: donde hace falta permiso previo
-  // (RGPD) se deniega hasta que el visitante pulse; donde el consentimiento es
-  // implícito se concede desde el principio y el aviso solo informa.
-  var inicial = (explicito && !guardado) ? 'denied' : 'granted';
-  gtag('consent', 'default', {
-    ad_storage: inicial,
-    ad_user_data: inicial,
-    ad_personalization: inicial,
-    analytics_storage: inicial,
-    personalization_storage: inicial,
-    functionality_storage: 'granted',
-    security_storage: 'granted',
-    wait_for_update: 500,
-  });
+{% include "_includes/_consentimiento_inicial.js" %}
 
   w.__CONSENTIMIENTO__ = {
     aplica: {{ consentimiento.aplica|yesno:"true,false" }},
