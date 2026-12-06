@@ -40,11 +40,15 @@
     googleCargado = true;
     var s = d.createElement('script');
     s.async = true;
-    s.src = 'https://www.googletagmanager.com/gtag/js?id=' + CFG.ads;
+    s.src = 'https://www.googletagmanager.com/gtag/js?id=' + CFG.ga4;
     d.head.appendChild(s);
     gtag('js', new Date());
+    // Configurar primero GA4: Ads puede inicializar su destino vinculado
+    // con transporte directo a Google antes de que reciba el dominio sGTM.
+    gtag('config', CFG.ga4, {
+      server_container_url: CFG.sgtm, transport_url: CFG.sgtm, send_page_view: false
+    });
     gtag('config', CFG.ads);
-    gtag('config', CFG.ga4, {server_container_url: CFG.sgtm, send_page_view: false});
   }
 
   // --------------------------------------------------------------- Meta
