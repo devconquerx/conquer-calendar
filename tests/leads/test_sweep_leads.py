@@ -20,7 +20,7 @@ class SweepSinValidacionTest(TestCase):
 
     def _lead(self, **campos):
         with patch('celery.app.task.Task.apply_async'):
-            lead = Lead.objects.create(email='ana@ejemplo.com', funnel='cb-eu', **campos)
+            lead = Lead.objects.create(email='ana@ejemplo.com', **{'funnel': 'cb-eu', **campos})
         Lead.objects.filter(pk=lead.pk).update(created=timezone.now() - timedelta(minutes=30))
         return lead
 
@@ -49,3 +49,21 @@ class SweepSinValidacionTest(TestCase):
         activos = self._barrer()
         activos['process_activecampaign'].delay.assert_not_called()
         activos['process_crm_send'].delay.assert_not_called()
+
+    def test_encola_meta_para_las_landings_de_legal_solo_con_permiso(self):
+        def lead_legal(path, *, permite=True):
+            return self._lead(
+                school='conquer-legal', funnel='cg-eu-2',
+                page_url=f'https://www.conquerlegal.com{path}',
+                marketing_permitido=permite,
+            )
+
+        principal = lead_legal('/hub/registro-eu')
+        variante = lead_legal('/hub/registro-2-eu/?utm_source=direct')
+        lead_legal('/hub/registro-2-eu', permite=False)
+        lead_legal('/hub/video-2-eu?next=/hub/registro-2-eu')
+        activos = self._barrer()
+        self.assertCountEqual(
+            [llamada.args[0] for llamada in activos['process_meta_capi'].delay.call_args_list],
+            [principal.pk, variante.pk],
+        )

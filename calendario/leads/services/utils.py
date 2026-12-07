@@ -1,5 +1,6 @@
 import hashlib
 import logging
+from urllib.parse import urlsplit
 
 logger = logging.getLogger(__name__)
 
@@ -255,11 +256,21 @@ def is_from_meta(lead):
 # que la API de conversiones debe enviar también todos esos leads — no solo los
 # de MetaAds — para mantener la cobertura y la deduplicación por event_id.
 PIXEL_LEAD_LANDING_PATTERNS = ('evento-online', 'clase-online-gratuita')
+LEGAL_PIXEL_LEAD_PATHS = frozenset({
+    '/hub/registro-eu', '/hub/registro-2-eu', '/hub/registro-latam', '/hub/registro-us',
+})
 
 
 def fires_pixel_lead(lead):
     page_url = (lead.page_url or '').lower()
-    return any(pattern in page_url for pattern in PIXEL_LEAD_LANDING_PATTERNS)
+    if any(pattern in page_url for pattern in PIXEL_LEAD_LANDING_PATTERNS):
+        return True
+    if get_school_code(lead) != 'cg':
+        return False
+    try:
+        return urlsplit(page_url).path.rstrip('/') in LEGAL_PIXEL_LEAD_PATHS
+    except ValueError:
+        return False
 
 
 def is_from_tiktok(lead):
