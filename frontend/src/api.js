@@ -63,7 +63,9 @@ export function sendPreSchedule(slug, respuestas, tracking = {}) {
 }
 
 export async function postReservar(slug, data) {
-  const res = await fetch(apiUrl(`/f/api/${slug}/reservar/`), {
+  // Igual que Lead: conservar la cookie de consentimiento y la cabecera de país
+  // que añade el proxy de la marca. Salir al origen canónico pierde ambas.
+  const res = await fetch(apiUrlMismoDominio(`/f/api/${slug}/reservar/`), {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
