@@ -18,6 +18,11 @@ logger = logging.getLogger(__name__)
 
 def push_lead(lead):
     """Send lead registration conversion to Google Ads via REST API."""
+    gclid, gbraid, wbraid = lead.gclid, lead.gbraid, lead.wbraid
+    denegado = lead.marketing_permitido is False
+    if denegado and not (gclid or gbraid or wbraid):
+        return False
+
     school_code = get_school_code(lead)
     customer_id = SCHOOL_CUSTOMER_GOOGLE.get(school_code)
     actions = SCHOOL_CONVERSION_ACTIONS.get(school_code)
@@ -40,10 +45,6 @@ def push_lead(lead):
     value = get_conversion_value(region, 'lead')
     order_id = lead.event_id or f'lr-{lead.pk}'
 
-    gclid = lead.gclid or ''
-    gbraid = lead.gbraid or ''
-    wbraid = lead.wbraid or ''
-
     conversion = {
         'conversionAction': f'customers/{customer_id}/conversionActions/{conversion_action_id}',
         'orderId': str(order_id),
@@ -51,8 +52,7 @@ def push_lead(lead):
         'currencyCode': 'EUR',
         'conversionValue': float(value) if value > 0 else 0.0,
         'consent': {
-            'adUserData': 'GRANTED',
-            'adPersonalization': 'GRANTED',
+            'adUserData': 'DENIED' if denegado else 'GRANTED',
         },
     }
 
@@ -64,12 +64,12 @@ def push_lead(lead):
         conversion['wbraid'] = wbraid
 
     user_identifiers = []
-    if lead.email:
+    if not denegado and lead.email:
         user_identifiers.append({
             'userIdentifierSource': 'FIRST_PARTY',
             'hashedEmail': hash_value(lead.email),
         })
-    if lead.lead_phone:
+    if not denegado and lead.lead_phone:
         ph = hash_phone(lead.lead_phone, lead.lead_phone_prefix)
         if ph:
             user_identifiers.append({
@@ -111,7 +111,15 @@ def push_lead(lead):
         log.status_code = resp.status_code
         log.response_body = resp.text[:5000]
         log.execution_time_ms = elapsed
-        log.success = resp.status_code == 200
+        if resp.status_code == 200:
+            respuesta = resp.json()
+            error = respuesta.get('partialFailureError') or {}
+            resultados = respuesta.get('results') or []
+            log.success = not error.get('code') and any(
+                resultado.get('conversionAction') for resultado in resultados
+            )
+            if not log.success:
+                log.error_message = error.get('message') or 'Google no confirmó la conversión'
         log.save()
 
         logger.info(f'[Google Ads] Lead {lead.pk} status={resp.status_code} ({elapsed}ms)')
@@ -123,6 +131,10 @@ def push_lead(lead):
         log.save()
         logger.log(nivel_de_fallo(e), '[Google Ads] Lead %s error: %s', lead.pk, e)
         raise
+
+    if resp.status_code == 429 or resp.status_code >= 500:
+        resp.raise_for_status()
+    return log.success
 
 
 def _get_access_token():

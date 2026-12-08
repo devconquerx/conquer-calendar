@@ -7,6 +7,9 @@ from django.utils import timezone
 
 logger = logging.getLogger(__name__)
 
+# Solo los leads admitidos tras activar este flujo se recuperan en el sweep.
+GOOGLE_ADS_CLICK_DENIED = 'google_ads_click_denied'
+
 # ---------------------------------------------------------------------------
 # Retry policy shared by all service tasks
 # ---------------------------------------------------------------------------
@@ -58,11 +61,12 @@ def process_google_ads(self, lead_id):
     from calendario.leads.services import google_ads
 
     lead = Lead.objects.get(pk=lead_id)
-    if lead.marketing_permitido is False:
+    if lead.marketing_permitido is False and not lead.tags.filter(name=GOOGLE_ADS_CLICK_DENIED).exists():
         return
-    google_ads.push_lead(lead)
-    lead.tags.add('google_ads_done')
-    logger.info('Lead %s: google_ads_done', lead_id)
+    aceptado = google_ads.push_lead(lead)
+    tag = 'google_ads_done' if aceptado else 'google_ads_failed'
+    lead.tags.add(tag)
+    logger.info('Lead %s: %s', lead_id, tag)
 
 
 @shared_task(**RETRY_POLICY)
@@ -218,7 +222,9 @@ def dispatch_lead_tasks(lead_id):
         process_meta_capi.delay(lead_id)
     if permite_ads and not es_legal and is_from_tiktok(lead):
         process_tiktok_events.delay(lead_id)
-    if permite_ads and not es_legal and is_from_google(lead):
+    if not es_legal and is_from_google(lead) and (permite_ads or lead.gclid or lead.gbraid or lead.wbraid):
+        if not permite_ads:
+            lead.tags.add(GOOGLE_ADS_CLICK_DENIED)
         process_google_ads.delay(lead_id)
     # Respond.io: las etiquetas de lead (lead-<ABBR>, <ABBR>, región) se asignan
     # al crear el lead, tenga teléfono o no. Si llega sin teléfono, el contacto se
@@ -291,7 +297,9 @@ def sweep_incomplete_leads():
             process_tiktok_events.delay(lead.pk)
             requeued += 1
 
-        if permite_ads and not es_legal and is_from_google(lead) and 'google_ads_done' not in tag_names and 'google_ads_failed' not in tag_names:
+        if ((permite_ads or GOOGLE_ADS_CLICK_DENIED in tag_names)
+                and not es_legal and is_from_google(lead)
+                and 'google_ads_done' not in tag_names and 'google_ads_failed' not in tag_names):
             process_google_ads.delay(lead.pk)
             requeued += 1
 

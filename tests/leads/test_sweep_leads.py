@@ -10,7 +10,7 @@ from django.test import TestCase, override_settings
 from django.utils import timezone
 
 from calendario.leads.models import Lead
-from calendario.leads.tasks import sweep_incomplete_leads
+from calendario.leads.tasks import GOOGLE_ADS_CLICK_DENIED, sweep_incomplete_leads
 
 RUTA = 'calendario.leads.tasks.'
 
@@ -49,6 +49,15 @@ class SweepSinValidacionTest(TestCase):
         activos = self._barrer()
         activos['process_activecampaign'].delay.assert_not_called()
         activos['process_crm_send'].delay.assert_not_called()
+
+    def test_solo_recupera_google_denegado_si_se_admitio_en_el_despacho(self):
+        anterior = self._lead(school='conquer-blocks', gclid='clic-anterior', marketing_permitido=False)
+        anterior.tags.remove(GOOGLE_ADS_CLICK_DENIED)
+        nuevo = self._lead(school='conquer-blocks', gclid='clic-nuevo', marketing_permitido=False)
+
+        activos = self._barrer()
+
+        activos['process_google_ads'].delay.assert_called_once_with(nuevo.pk)
 
     def test_encola_meta_para_las_landings_de_legal_solo_con_permiso(self):
         def lead_legal(path, *, permite=True):

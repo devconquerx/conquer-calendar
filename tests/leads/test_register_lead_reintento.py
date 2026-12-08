@@ -4,11 +4,12 @@ primer intento sí llegó y solo se perdió la respuesta, el reintento no puede
 crear un segundo Lead.
 """
 import json
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
-from django.test import TestCase
+from django.test import TestCase, override_settings
 
 from calendario.leads.models import Lead
+from calendario.leads.tasks import process_google_ads
 
 
 def _post(client, **extra):
@@ -38,3 +39,78 @@ class RegisterLeadReintentoTest(TestCase):
         _post(self.client, email='otra@ejemplo.com')
 
         self.assertEqual(Lead.objects.count(), 2)
+
+
+class RegisterLeadConsentimientoGoogleAdsTest(TestCase):
+    @override_settings(GOOGLE_ADS_DEVELOPER_TOKEN='prueba')
+    def test_envia_el_estado_real_y_solo_incluye_datos_del_formulario_con_permiso(self):
+        casos = (
+            ('ES', 1, True),
+            ('ES', 0, False),
+            ('ES', None, False),
+            ('CO', None, True),
+            ('CO', 0, False),
+        )
+        for escuela, codigo in (('blocks', 'cb'), ('languages', 'cl'), ('finance', 'fi')):
+            for pais, decision, permitido in casos:
+                with self.subTest(escuela=escuela, pais=pais, decision=decision):
+                    self.client.cookies.clear()
+                    if decision is not None:
+                        self.client.cookies['cqx_consent'] = json.dumps({'v': 1, 'm': decision})
+                    host = f'www.conquer{escuela}.com'
+                    cuerpo = {
+                        'name': 'Ana', 'email': 'ana@example.invalid',
+                        'school': f'conquer-{escuela}', 'funnel': f'{codigo}-latam',
+                        'page_url': f'https://{host}/clase-online-gratuita-latam',
+                        'gclid': 'clic-de-prueba', 'lead_phone': '600000000',
+                    }
+                    respuesta_google = Mock(status_code=200, text='{}')
+                    respuesta_google.json.return_value = {'results': [{'conversionAction': 'accion'}]}
+                    with (
+                        patch('celery.app.task.Task.apply_async'),
+                        patch('calendario.leads.tasks.process_google_ads.delay') as encolar,
+                        patch('calendario.leads.tasks.process_meta_capi.delay') as meta,
+                        patch('calendario.leads.services.google_ads._get_access_token', return_value='prueba'),
+                        patch('calendario.leads.services.google_ads.requests.post', return_value=respuesta_google) as enviar,
+                    ):
+                        respuesta = self.client.post(
+                            '/f/api/lead/', data=json.dumps(cuerpo), content_type='application/json',
+                            HTTP_HOST=host, HTTP_X_VISITOR_COUNTRY=pais,
+                        )
+                        self.assertEqual(respuesta.status_code, 200)
+                        lead = Lead.objects.get(pk=respuesta.json()['id'])
+                        self.assertIs(lead.marketing_permitido, permitido)
+                        process_google_ads.run(lead.pk)
+                        encolar.assert_called_once_with(lead.pk)
+                        enviar.assert_called_once()
+                        evento, = enviar.call_args.kwargs['json']['conversions']
+                        self.assertEqual(evento['consent']['adUserData'], 'GRANTED' if permitido else 'DENIED')
+                        self.assertEqual(evento['gclid'], 'clic-de-prueba')
+                        self.assertEqual('userIdentifiers' in evento, permitido)
+                        self.assertTrue(lead.tags.filter(name='google_ads_done').exists())
+                        if permitido:
+                            meta.assert_called_once_with(lead.pk)
+                        else:
+                            meta.assert_not_called()
+
+    def test_sin_permiso_y_sin_identificador_de_clic_no_envia(self):
+        self.client.cookies['cqx_consent'] = json.dumps({'v': 1, 'm': 0})
+        with patch('calendario.leads.tasks.process_google_ads.delay') as encolar:
+            respuesta = _post(self.client, utm_source='googleads')
+        self.assertEqual(respuesta.status_code, 200)
+        encolar.assert_not_called()
+
+    @override_settings(GOOGLE_ADS_DEVELOPER_TOKEN='prueba')
+    def test_no_marca_como_aceptado_un_rechazo_en_http_200(self):
+        self.client.cookies['cqx_consent'] = json.dumps({'v': 1, 'm': 0})
+        respuesta = _post(self.client, gclid='clic-de-prueba')
+        lead = Lead.objects.get(pk=respuesta.json()['id'])
+        respuesta_google = Mock(status_code=200, text='{}')
+        respuesta_google.json.return_value = {'partialFailureError': {'code': 3}, 'results': [{}]}
+        with (
+            patch('calendario.leads.services.google_ads._get_access_token', return_value='prueba'),
+            patch('calendario.leads.services.google_ads.requests.post', return_value=respuesta_google),
+        ):
+            process_google_ads.run(lead.pk)
+        self.assertTrue(lead.tags.filter(name='google_ads_failed').exists())
+        self.assertFalse(lead.conversion_logs.get(platform='google_ads').success)
