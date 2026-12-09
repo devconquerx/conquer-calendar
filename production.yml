@@ -154,7 +154,7 @@ services:
       CELERY_WORKER_NAME: "integraciones"
       # Cada servicio tiene su tope de huecos (resiliencia.SERVICIOS): con 8,
       # aunque uno se cuelgue con todos los suyos, quedan procesos para el resto.
-      CELERY_WORKER_CONCURRENCY: "8"
+      CELERY_WORKER_CONCURRENCY: "${CELERY_INTEGRACIONES_CONCURRENCY:-8}"
     depends_on:
       - redis
     # Warm shutdown de Celery: con SIGTERM deja de aceptar tareas nuevas y

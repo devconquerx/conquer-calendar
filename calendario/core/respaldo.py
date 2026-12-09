@@ -26,6 +26,7 @@ import logging
 import uuid
 
 from django.core.serializers.json import DjangoJSONEncoder
+from django.conf import settings
 from django.utils import timezone
 
 logger = logging.getLogger(__name__)
@@ -144,6 +145,9 @@ class RespaldoRequestsMiddleware:
         self.get_response = get_response
 
     def __call__(self, request):
+        if not settings.SUPABASE_ENABLED:
+            return self.get_response(request)
+
         fila = None
         try:
             if debe_capturarse(request):

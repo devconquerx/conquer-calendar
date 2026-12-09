@@ -21,6 +21,7 @@ def _cuerpo():
             'campo_que_aun_no_existe': {'lo que sea': [1, 2]}}
 
 
+@override_settings(SUPABASE_ENABLED=True)
 class CapturaDeRequestsTest(TestCase):
 
     def _post_lead(self, **extra):
@@ -84,6 +85,15 @@ class CapturaDeRequestsTest(TestCase):
                 patch('calendario.leads.tasks.dispatch_lead_tasks'):
             resp = self.client.post('/f/api/lead/', data=json.dumps(_cuerpo()), content_type='application/json')
         self.assertEqual(resp.status_code, 200)
+
+    @override_settings(SUPABASE_ENABLED=False)
+    def test_pausado_no_captura_y_sigue_guardando_el_lead(self):
+        with patch.object(respaldo, 'capturar') as captura:
+            resp, encolar = self._post_lead()
+        self.assertEqual(resp.status_code, 200)
+        self.assertTrue(Lead.objects.exists())
+        captura.assert_not_called()
+        encolar.assert_not_called()
 
 
 class ObjetoCompletoTest(TestCase):

@@ -59,6 +59,7 @@ class UnaCopiaPendienteTest(ConRedis):
         resiliencia.soltar_pendiente('t', (1,), {})
         self.assertTrue(resiliencia.reservar_pendiente('t', (1,), {}))
 
+    @override_settings(SUPABASE_ENABLED=True)
     def test_apply_async_no_publica_duplicados_pero_si_reintentos(self):
         from calendario.leads.tasks import process_supabase
 
@@ -335,6 +336,7 @@ class CarrilDeRecuperacionTest(ConRedis):
             self.assertIsNone(resiliencia.motivo_para_aplazar(
                 'prueba', 'viejo', carril=resiliencia.CARRIL_RECUPERACION))
 
+    @override_settings(SUPABASE_ENABLED=True)
     def test_lo_que_encola_un_sweep_lleva_el_carril(self):
         from calendario.leads.tasks import process_supabase
 

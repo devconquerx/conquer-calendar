@@ -6,6 +6,7 @@ from pathlib import Path
 from celery import Celery, Task
 from celery.exceptions import Ignore
 from celery.signals import task_failure, task_retry, task_success
+from django.conf import settings
 
 # manage.py añade <repo>/calendario al sys.path para que apps como `metronic`/
 # `layout` (ubicadas en calendario/) sean importables como top-level. El worker
@@ -32,6 +33,9 @@ class TareaResiliente(Task):
                     link=None, link_error=None, shadow=None, **options):
         from celery.utils import uuid
         from calendario.core import resiliencia
+
+        if resiliencia.SERVICIO_DE_TAREA.get(self.name) == 'supabase' and not settings.SUPABASE_ENABLED:
+            return None
 
         task_id = task_id or uuid()
         try:
@@ -71,6 +75,11 @@ class TareaResiliente(Task):
                 return super().__call__(*args, **kwargs)
 
         servicio = resiliencia.SERVICIO_DE_TAREA.get(self.name)
+        if servicio == 'supabase' and not settings.SUPABASE_ENABLED:
+            # Conservar el trabajo anterior a la pausa sin hacer peticiones ni reintentos.
+            self.app.send_task(self.name, args, kwargs, task_id=req.id, queue='supabase-pausado')
+            raise Ignore()
+
         limite = self.time_limit or self.app.conf.task_time_limit or 120
         aplazo = resiliencia.motivo_para_aplazar(
             servicio, req.id, carril=_carril_de(req), ttl_hueco=limite + resiliencia.MARGEN_HUECO,
