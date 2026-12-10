@@ -125,6 +125,7 @@
         event: datos.tiktokEvent,
         event_id: datos.eventId,
         message_id: 'messageId-' + ahora + '-' + datos.eventId + '-' + datos.tiktok,
+        is_onsite: false,
         timestamp: new Date(ahora).toISOString(),
         context: contexto,
         properties: datos.contentName ? { content_name: datos.contentName } : {}

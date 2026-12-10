@@ -3,15 +3,16 @@
  *
  * El contenedor GTM se carga server-side en el <head> a través del loader
  * first-party (load.somos.<marca>.com → _includes/_sgtm_head.html). Es ese
- * contenedor dispara Meta / GA4 / Google Ads / TikTok hacia el server-side GTM
- * cuando hay permiso para cookies publicitarias.
+ * contenedor dispara Meta / GA4 / Google Ads cuando hay permiso para cookies
+ * publicitarias. El contenedor carga el SDK de TikTok, pero el funnel debe
+ * llamar a su píxel para los registros y las citas.
  *
  * Sin permiso, la etiqueta de Google Ads emite la señal de Consent Mode
  * y Meta/TikTok usan el transporte web que no incorpora cookies.
  *
  * Eventos emitidos al dataLayer (configurar el trigger en el contenedor GTM):
  *   - 'virtual_page_view'  → PageView en cambios de etapa SPA (sin recarga)
- *   - 'form_submit_lead'   → Lead / SubmitForm   (al enviar el formulario)
+ *   - 'form_submit_lead'   → Lead                (al enviar el formulario)
  *   - 'calendly_scheduled' → Schedule            (tras agendar en Calendly)
  * El campo `event_id` permite la deduplicación con el server-side / CAPI.
  */
@@ -20,6 +21,44 @@ import { getPixelIds, normalizeSchool } from './pixelConfig'
 
 const googleAdsConfigured = new Set()
 const googleEventsSent = new Set()
+const tiktokEvents = new Map()
+
+function isTikTokTraffic(searchParams) {
+  const source = (searchParams.get('utm_source') || '').toLowerCase()
+  return source.includes('tiktok') || Boolean(searchParams.get('ttclid'))
+}
+
+function fireTikTokWithCookies({ schoolSlug, eventId, event, email }) {
+  const pixel = getPixelIds(schoolSlug)?.tiktok
+  if (!eventId || !pixel || window.cqxMarketingPermitido !== true) return
+  if (!isTikTokTraffic(new URLSearchParams(window.location.search))) return
+
+  const key = `${pixel}:${event}:${eventId}`
+  if (tiktokEvents.has(key)) return tiktokEvents.get(key)
+
+  // El GTM publicado solo inicializa el SDK y envía PageView. En una
+  // confirmación nueva el contenedor todavía puede estar cargando. En cuanto
+  // su cola esté disponible, el propio SDK se encarga de procesar el track.
+  const envio = (async () => {
+    for (let attempt = 0; attempt < 20 && window.cqxMarketingPermitido === true; attempt++) {
+      const tracker = window.ttq?.instance?.(pixel)
+      if (tracker?.track) {
+        const contact = email?.trim().toLowerCase()
+        if (contact) tracker.identify?.({ email: contact })
+        tracker.track(event, {}, { event_id: eventId })
+        window.cqxAuditarConversion?.(schoolSlug, event, eventId, 'tiktok_sdk', { email: contact })
+        return true
+      }
+      await new Promise((resolve) => setTimeout(resolve, 50))
+    }
+    return false
+  })().catch(() => false).then((sent) => {
+    if (!sent) tiktokEvents.delete(key)
+  })
+
+  tiktokEvents.set(key, envio)
+  return envio
+}
 
 function fireSocialWithoutCookies({ schoolSlug, eventId, email, schedule = false }) {
   const ids = getPixelIds(schoolSlug)
@@ -27,7 +66,7 @@ function fireSocialWithoutCookies({ schoolSlug, eventId, email, schedule = false
   const { pathname, searchParams } = new URL(window.location.href)
   const source = (searchParams.get('utm_source') || '').toLowerCase()
   const fromMeta = source === 'metaads' || searchParams.has('fbclid')
-  const fromTikTok = source.includes('tiktok') || searchParams.has('ttclid')
+  const fromTikTok = isTikTokTraffic(searchParams)
   const metaLanding = /evento-online|clase-online-gratuita/.test(pathname) ||
     (normalizeSchool(schoolSlug) === 'conquerlegal' && /^\/hub\/registro-(2-eu|eu|latam|us)\/?$/.test(pathname))
   const envio = window.cqxPixelSinCookies?.({
@@ -35,8 +74,8 @@ function fireSocialWithoutCookies({ schoolSlug, eventId, email, schedule = false
     meta: (schedule || fromMeta || metaLanding) ? ids.meta : undefined,
     tiktok: fromTikTok ? ids.tiktok : undefined,
     metaEvent: schedule ? 'Schedule' : 'Lead',
-    // La deduplicación exige el mismo nombre que envía Events API.
-    tiktokEvent: schedule ? 'Schedule' : 'SubmitForm',
+    // TikTok normaliza el nombre histórico SubmitForm de Events API a Lead.
+    tiktokEvent: schedule ? 'Schedule' : 'Lead',
     eventId,
     email,
   })
@@ -120,9 +159,9 @@ export function fireAllPageView() {
 const _leadFiredJourneys = new Set()
 
 /**
- * Lead / SubmitForm — al enviar el formulario.
- * GTM mapea este evento a Meta Lead, GA4 generate_lead, Google Ads (lead) y
- * TikTok SubmitForm, enviándolos al server-side GTM. Idempotente por journey_id.
+ * Lead — al enviar el formulario.
+ * GTM envía Meta/GA4/Google; TikTok normaliza el SubmitForm de Events API al
+ * mismo evento Lead que manda el SDK. Idempotente por journey_id.
  */
 export function fireAllLead({ eventId, journeyId, email, phone, name, schoolSlug, fbp, fbc }) {
   const journeyKey = journeyId || '__no_journey__'
@@ -152,12 +191,12 @@ export function fireAllLead({ eventId, journeyId, email, phone, name, schoolSlug
   window.cqxAuditarConversion?.(schoolSlug, 'Lead', eventId, 'gtm_data_layer', {
     email, telefono: phone, nombre: name, fbp, fbc,
   })
+  fireTikTokWithCookies({ schoolSlug, eventId, event: 'Lead', email })
 }
 
 /**
  * Schedule — tras agendar la llamada en Calendly.
- * GTM mapea este evento a Meta Schedule, GA4 schedule_call, Google Ads
- * (schedule) y TikTok Schedule, enviándolos al server-side GTM.
+ * GTM envía Meta/GA4/Google; el SDK de TikTok recibe el ID de la cita.
  */
 export function fireAllSchedule({ eventId, journeyId, schoolSlug, calendlyEventUuid, scheduleEventId, email }) {
   if (window.cqxMarketingPermitido === false) {
@@ -175,6 +214,7 @@ export function fireAllSchedule({ eventId, journeyId, schoolSlug, calendlyEventU
     schedule_event_id: scheduleEventId || '',
   })
   window.cqxAuditarConversion?.(schoolSlug, 'Schedule', scheduleEventId || eventId, 'gtm_data_layer', {})
+  return fireTikTokWithCookies({ schoolSlug, eventId: scheduleEventId || eventId, event: 'Schedule', email })
 }
 
 export { normalizeSchool }
