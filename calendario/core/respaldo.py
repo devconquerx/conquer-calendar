@@ -34,7 +34,7 @@ logger = logging.getLogger(__name__)
 # Rutas que NO son del frontend público: panel, admin, login, webhooks de Google.
 RUTAS_EXCLUIDAS = (
     '/panel/', '/admin/', '/accounts/', '/acceder-como/', '/webhooks/', '/health/',
-    '/static/', '/media/', '/__debug__/',
+    '/static/', '/media/', '/__debug__/', '/f/api/auditoria-conversion/',
 )
 RUTA_VIDEO_PROGRESS = '/f/api/video-progress/'
 METODOS = {'POST', 'PUT', 'PATCH', 'DELETE'}

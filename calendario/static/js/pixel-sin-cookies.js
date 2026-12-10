@@ -1,10 +1,43 @@
 /* Transporte web sin HTTP cookies ni SDK publicitario. */
 (function (w) {
   var enviados = new Set();
+  var formatoId = /^(?:[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}|[0-9a-f]{32}|[0-9]{13}_[a-z0-9]{1,6})$/i;
   var clavesAtribucion = [
     'fbclid', 'ttclid', 'utm_source', 'utm_medium', 'utm_campaign',
     'utm_content', 'utm_term', 'utm_idcampaign', 'utm_adsetid', 'utm_adid'
   ];
+
+  function estadoBanner() {
+    var config = w.__CONSENTIMIENTO__;
+    if (!config) return { decision: 'desconocido', modo: 'desconocido' };
+    var estado = !config.forzar && w.cqxConsent?.estado?.();
+    var decision = 'sin_decidir';
+    if (estado && estado.a !== 'navegar') {
+      if (estado.m === 0) decision = 'rechazado';
+      else if (estado.m === 1) {
+        decision = config.explicito || ['aceptar', 'personalizar'].includes(estado.a) ? 'aceptado' : 'historico';
+      } else decision = 'desconocido';
+    }
+    return {
+      decision: decision,
+      modo: config.explicito ? 'explicito' : 'implicito',
+      permiso: w.cqxMarketingPermitido,
+    };
+  }
+
+  w.cqxAuditarConversion = function (escuela, evento, eventId, ruta, campos, estado) {
+    if (!escuela || !formatoId.test(eventId)) return;
+    try {
+      var datos = Object.assign({}, estado || estadoBanner(), {
+        escuela: escuela, evento: evento, event_id: eventId, ruta: ruta,
+        campos: Object.keys(campos).filter(function (clave) { return campos[clave]; }),
+      });
+      w.fetch('/f/api/auditoria-conversion/', {
+        method: 'POST', credentials: 'omit', referrerPolicy: 'no-referrer',
+        keepalive: true, body: JSON.stringify(datos),
+      }).catch(function () {});
+    } catch (error) { /* La auditoría nunca interrumpe una conversión. */ }
+  };
 
   function urlAtribucion() {
     var actual = new URL(w.location.href);
@@ -55,8 +88,16 @@
     var enviarTikTok = esNuevo(datos.tiktok, datos.tiktokEvent, datos.eventId);
     if (!enviarMeta && !enviarTikTok) return;
 
+    var estado = datos.estadoBanner || estadoBanner();
     var pagina = datos.sinUrl ? null : urlAtribucion();
     var email = datos.emailHash || (datos.email ? await emailHasheado(datos.email) : '');
+    var campos = {
+      url: pagina, email_hash: email,
+      fbclid: pagina && pagina.searchParams.has('fbclid'),
+      ttclid: pagina && pagina.searchParams.has('ttclid'),
+      utm: pagina && clavesAtribucion.slice(2).some(function (clave) { return pagina.searchParams.has(clave); }),
+      contenido: datos.contentName,
+    };
     var ahora = Date.now();
     if (enviarMeta) {
       // Parámetros del píxel web /tr, incluido eid para deduplicar con CAPI.
@@ -67,6 +108,7 @@
       if (email) meta.set('ud[em]', email);
       if (datos.contentName) meta.set('cd[content_name]', datos.contentName);
       enviar('https://www.facebook.com/tr/', meta);
+      w.cqxAuditarConversion(datos.escuela, datos.metaEvent, datos.eventId, 'meta_http', campos, estado);
     }
 
     if (enviarTikTok) {
@@ -87,6 +129,7 @@
         context: contexto,
         properties: datos.contentName ? { content_name: datos.contentName } : {}
       }));
+      w.cqxAuditarConversion(datos.escuela, datos.tiktokEvent, datos.eventId, 'tiktok_http', campos, estado);
     }
   };
   var reserva = w.document.getElementById('cqx-schedule-pixel-sin-cookies');

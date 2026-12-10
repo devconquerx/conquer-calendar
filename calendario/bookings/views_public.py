@@ -16,6 +16,7 @@ from django.utils.http import urlencode
 
 from calendario.event_types.models import EventType, EnlaceUnico
 from calendario.funnels import consentimiento
+from calendario.funnels.auditoria_conversion import registrar_conversion
 from calendario.leads.services.utils import SCHOOL_PIXEL_META, hash_value
 from .conversions.services.utils import build_schedule_ctx
 from calendario.users.models import User
@@ -630,6 +631,9 @@ class TeamBookingFormView(View):
             return self._render_with_errors(request, event_type, form)
         _avisar_si_es_nueva(reserva)
         response = _redirect_confirmacion(event_type, reserva)
+        if not reserva.es_reagendamiento and not reserva.reutilizada and event_type.crm_destino == 'schedule':
+            escuela = build_schedule_ctx(reserva, para_meta=True).school_code
+            registrar_conversion(request, reserva.event_id, escuela, 'Schedule', permite_cookies)
         if reserva.meta_directo == 'pendiente' and not reserva.reutilizada:
             response.set_signed_cookie(
                 f'cqx_reserva_{reserva.pk}', reserva.event_id, httponly=True,
@@ -733,15 +737,19 @@ class ConfirmacionView(View):
                 ctx['schedule_pixel_url'] = 'https://www.facebook.com/tr/?' + urlencode({
                     'id': SCHOOL_PIXEL_META[escuela], 'ev': 'Schedule', 'eid': reserva.event_id,
                 })
+                registrar_conversion(request, reserva.event_id, escuela, 'Schedule', True, ruta='meta_img_html')
                 transaction.on_commit(lambda: process_schedule_meta_capi.delay(reserva.pk), robust=True)
         if self._reclamar_pixel_sin_cookies(reserva, request.GET.get('pixel', '')):
             escuela = build_schedule_ctx(reserva, para_meta=True).school_code
             if escuela in SCHOOL_PIXEL_META:
+                decision, modo = consentimiento.estado_banner(request)
                 ctx['schedule_pixel_sin_cookies'] = {
+                    'escuela': escuela,
                     'meta': SCHOOL_PIXEL_META[escuela],
                     'metaEvent': 'Schedule',
                     'eventId': reserva.event_id,
                     'emailHash': hash_value(reserva.email_invitado),
+                    'estadoBanner': {'decision': decision, 'modo': modo, 'permiso': False},
                     # El path contiene el token privado de la reserva.
                     'sinUrl': True,
                 }

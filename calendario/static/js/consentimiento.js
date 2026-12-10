@@ -37,10 +37,10 @@
     } catch (e) { return null; }
   }
 
-  function guardar(c) {
+  function guardar(c, accion) {
     var valor = encodeURIComponent(JSON.stringify({
       v: cfg.version, p: c.preferences ? 1 : 0, s: c.statistics ? 1 : 0,
-      m: c.marketing ? 1 : 0, t: new Date().toISOString(),
+      m: c.marketing ? 1 : 0, t: new Date().toISOString(), a: accion,
     }));
     // Doce meses, que es lo que recomienda la AEPD y lo que hacía Cookiebot.
     var caduca = new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toUTCString();
@@ -119,9 +119,9 @@
     else if (ultimoFoco && ultimoFoco.focus) ultimoFoco.focus();
   }
 
-  function decidir(c) {
+  function decidir(c, accion) {
     quitarEscuchas();
-    guardar(c);
+    guardar(c, accion);
     comunicar(c);
     ocultar();
   }
@@ -143,14 +143,14 @@
     if (b) b.addEventListener('click', fn);
   }
 
-  pulsar('cqx-aceptar', function () { decidir(todas(true)); });
-  pulsar('cqx-rechazar', function () { decidir(todas(false)); });
+  pulsar('cqx-aceptar', function () { decidir(todas(true), 'aceptar'); });
+  pulsar('cqx-rechazar', function () { decidir(todas(false), 'rechazar'); });
   pulsar('cqx-personalizar', function () {
     var abierto = panel.hidden === false;
     panel.hidden = abierto;
     d.getElementById('cqx-personalizar').setAttribute('aria-expanded', String(!abierto));
   });
-  pulsar('cqx-guardar', function () { decidir(delPanel()); });
+  pulsar('cqx-guardar', function () { decidir(delPanel(), 'personalizar'); });
   pulsar('cqx-consent-icono', function () { w.cqxConsent.abrir(); });
 
   // Sin botón de cerrar: cerrarlo sin elegir equivaldría a un consentimiento
@@ -192,7 +192,7 @@
     var cerrarPorNavegar = function () {
       // Si abrió el panel a elegir, no se le cierra por debajo.
       if (panel && !panel.hidden) return;
-      decidir(todas(true));
+      decidir(todas(true), 'navegar');
     };
     quitarEscuchas = function () {
       w.removeEventListener('scroll', alHacerScroll);

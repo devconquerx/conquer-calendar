@@ -188,10 +188,12 @@
           // cuentan dos veces.
           transaction_id: datos.event_id,
         });
+        w.cqxAuditarConversion?.(CFG.escuela, 'LeadLanzamiento', datos.event_id, 'google_gtag', {});
       }
 
       if (!marketing) {
         if (w.cqxPixelSinCookies) w.cqxPixelSinCookies({
+          escuela: CFG.escuela,
           meta: CFG.meta, tiktok: CFG.tiktok,
           metaEvent: CFG.evento_meta, tiktokEvent: CFG.evento_tiktok,
           eventId: datos.event_id, email: datos.email,
@@ -211,6 +213,9 @@
           w.fbq('trackCustom', CFG.evento_meta, {
             content_name: 'Registro lanzamiento',
           }, { eventID: datos.event_id || undefined });
+          w.cqxAuditarConversion?.(CFG.escuela, CFG.evento_meta, datos.event_id, 'meta_sdk', {
+            email: datos.email, telefono: datos.telefono, contenido: true,
+          });
         }
         if (w.ttq && CFG.evento_tiktok) {
           if (datos.email || datos.telefono) {
@@ -219,6 +224,9 @@
           w.ttq.track(CFG.evento_tiktok, {
             content_name: 'Registro lanzamiento',
           }, { event_id: datos.event_id || undefined });
+          w.cqxAuditarConversion?.(CFG.escuela, CFG.evento_tiktok, datos.event_id, 'tiktok_sdk', {
+            email: datos.email, telefono: datos.telefono, contenido: true,
+          });
         }
       }
     },

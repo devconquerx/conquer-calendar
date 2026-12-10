@@ -176,6 +176,7 @@ def get_pixeles_evento(escuela):
     if not cfg:
         return {}
     return dict(cfg,
+                escuela=escuela,
                 sgtm=get_gtm_config(escuela)['loader_domain'],
                 evento_meta=EVENTO_META_LANZAMIENTO,
                 evento_tiktok=EVENTO_TIKTOK_LANZAMIENTO)

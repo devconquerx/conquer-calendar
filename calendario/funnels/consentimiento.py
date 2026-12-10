@@ -42,18 +42,40 @@ import json
 from urllib.parse import unquote
 
 
-def permite_marketing(request):
+def _decision_guardada(request):
     cookie = request.COOKIES.get('cqx_consent')
     if cookie:
         try:
             decision = json.loads(unquote(cookie))
         except (ValueError, RecursionError):
-            return False
+            return {}
         if not isinstance(decision, dict):
-            return False
+            return {}
         if decision.get('v') == VERSION:
-            return decision.get('m') == 1
+            return decision
+    return None
+
+
+def permite_marketing(request):
+    decision = _decision_guardada(request)
+    if decision is not None:
+        return decision.get('m') == 1
     return not _pide_permiso_previo(request)
+
+
+def estado_banner(request):
+    """Estado al convertir, sin inferir un clic de los permisos implícitos antiguos."""
+    explicito = _pide_permiso_previo(request)
+    guardado = _decision_guardada(request)
+    if guardado is None or guardado.get('a') == 'navegar':
+        decision = 'sin_decidir'
+    elif guardado.get('m') == 0:
+        decision = 'rechazado'
+    elif guardado.get('m') == 1:
+        decision = 'aceptado' if explicito or guardado.get('a') in ('aceptar', 'personalizar') else 'historico'
+    else:
+        decision = 'desconocido'
+    return decision, 'explicito' if explicito else 'implicito'
 
 
 # Marca los registros nuevos admitidos en el envío sin cookies. El sweep no

@@ -148,7 +148,9 @@ def register_lead(request):
         if repetido:
             return JsonResponse({'status': 'ok', 'id': repetido.id})
 
+    from calendario.funnels.auditoria_conversion import registrar_conversion
     from calendario.funnels.consentimiento import permite_marketing
+    from .services.utils import es_lead_de_lanzamiento, get_school_code
     fields['marketing_permitido'] = permite_marketing(request)
     if not fields['marketing_permitido']:
         for campo in ('_fbp', '_fbc', '_ttp', '_ga', '_gid'):
@@ -157,6 +159,8 @@ def register_lead(request):
     fields['date_submitted'] = timezone.now()
 
     lead = Lead.objects.create(**fields)
+    evento = 'LeadLanzamiento' if es_lead_de_lanzamiento(lead) else 'Lead'
+    registrar_conversion(request, lead.event_id, get_school_code(lead), evento, lead.marketing_permitido)
 
     return JsonResponse({'status': 'ok', 'id': lead.id})
 

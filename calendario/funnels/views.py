@@ -427,7 +427,10 @@ class ReservarView(View):
                 'redirect_url': url_limite_reservas(request, e),
             }, status=409)
 
+        from .auditoria_conversion import registrar_conversion
         from .autosetter import confirmar_por_whatsapp
+        if not reserva.es_reagendamiento and not reserva.reutilizada and event_type.crm_destino == 'schedule':
+            registrar_conversion(request, reserva.event_id, funnel.escuela, 'Schedule', reserva.marketing_permitido)
         return JsonResponse({
             'ok': True,
             'confirmacion_token': str(reserva.confirmacion_token),

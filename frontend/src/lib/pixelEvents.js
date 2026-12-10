@@ -31,6 +31,7 @@ function fireSocialWithoutCookies({ schoolSlug, eventId, email, schedule = false
   const metaLanding = /evento-online|clase-online-gratuita/.test(pathname) ||
     (normalizeSchool(schoolSlug) === 'conquerlegal' && /^\/hub\/registro-(2-eu|eu|latam|us)\/?$/.test(pathname))
   const envio = window.cqxPixelSinCookies?.({
+    escuela: normalizeSchool(schoolSlug),
     meta: (schedule || fromMeta || metaLanding) ? ids.meta : undefined,
     tiktok: fromTikTok ? ids.tiktok : undefined,
     metaEvent: schedule ? 'Schedule' : 'Lead',
@@ -76,6 +77,10 @@ function fireGoogleWithoutCookies(school, event, eventId) {
     transaction_id: eventId,
     page_location: page.href,
     page_referrer: pageReferrer,
+  })
+  window.cqxAuditarConversion?.(school, event === 'lead' ? 'Lead' : 'Schedule', eventId, 'google_gtag', {
+    url: true, referente: pageReferrer, gclid: page.searchParams.has('gclid'), gbraid: page.searchParams.has('gbraid'),
+    wbraid: page.searchParams.has('wbraid'), gclsrc: page.searchParams.has('gclsrc'),
   })
 }
 
@@ -144,6 +149,9 @@ export function fireAllLead({ eventId, journeyId, email, phone, name, schoolSlug
     form_name: name || '',
     form_phone: phone || '',
   })
+  window.cqxAuditarConversion?.(schoolSlug, 'Lead', eventId, 'gtm_data_layer', {
+    email, telefono: phone, nombre: name, fbp, fbc,
+  })
 }
 
 /**
@@ -166,6 +174,7 @@ export function fireAllSchedule({ eventId, journeyId, schoolSlug, calendlyEventU
     calendly_event_uuid: calendlyEventUuid || '',
     schedule_event_id: scheduleEventId || '',
   })
+  window.cqxAuditarConversion?.(schoolSlug, 'Schedule', scheduleEventId || eventId, 'gtm_data_layer', {})
 }
 
 export { normalizeSchool }
