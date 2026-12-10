@@ -20,7 +20,7 @@
 
   Va DESPUÉS de `_consentimiento.html`: los valores por defecto de Consent Mode
   tienen que estar puestos antes de que exista ninguna etiqueta de Google, y
-  Meta y TikTok esperan al permiso de marketing (ver pixeles-evento.js).
+  Los SDK de Meta y TikTok esperan al permiso de cookies publicitarias.
 {% endcomment %}{% if pixeles.ads %}
 <!-- Píxeles de lanzamiento (sin GTM) -->
 <script>
@@ -35,6 +35,7 @@
     evento_tiktok: '{{ pixeles.evento_tiktok }}'
   };
 </script>
+<script src="{% static 'js/pixel-sin-cookies.js' %}" defer></script>
 <script src="{% static 'js/pixeles-evento.js' %}" defer></script>
 <!-- Fin píxeles de lanzamiento -->
 {% endif %}

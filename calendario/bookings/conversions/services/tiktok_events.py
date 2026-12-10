@@ -54,7 +54,7 @@ def push_schedule(reserva):
             user_data['user_agent'] = lead.user_agent
         if lead.ttclid:
             user_data['ttclid'] = lead.ttclid
-        if lead._ttp:
+        if reserva.marketing_permitido is not False and lead.marketing_permitido is not False and lead._ttp:
             user_data['ttp'] = lead._ttp
         if lead.city:
             user_data['city'] = hash_value(lead.city)

@@ -8,6 +8,7 @@ from unittest.mock import patch
 
 from django.test import TestCase, override_settings
 from django.utils import timezone
+from calendario.funnels.consentimiento import CONVERSION_SIN_COOKIES
 
 from calendario.leads.models import Lead
 from calendario.leads.tasks import GOOGLE_ADS_CLICK_DENIED, sweep_incomplete_leads
@@ -59,7 +60,14 @@ class SweepSinValidacionTest(TestCase):
 
         activos['process_google_ads'].delay.assert_called_once_with(nuevo.pk)
 
-    def test_encola_meta_para_las_landings_de_legal_solo_con_permiso(self):
+    def test_google_de_legal_sin_cookies_sale_por_api_si_tiene_click(self):
+        comun = {'school': 'conquer-legal', 'funnel': 'cg-eu', 'gclid': 'clic-nuevo'}
+        self._lead(**comun, marketing_permitido=True)
+        nuevo = self._lead(**comun, marketing_permitido=False)
+        activos = self._barrer()
+        activos['process_google_ads'].delay.assert_called_once_with(nuevo.pk)
+
+    def test_encola_meta_para_las_landings_de_legal_nuevas_con_o_sin_cookies(self):
         def lead_legal(path, *, permite=True):
             return self._lead(
                 school='conquer-legal', funnel='cg-eu-2',
@@ -69,10 +77,12 @@ class SweepSinValidacionTest(TestCase):
 
         principal = lead_legal('/hub/registro-eu')
         variante = lead_legal('/hub/registro-2-eu/?utm_source=direct')
-        lead_legal('/hub/registro-2-eu', permite=False)
+        sin_cookies = lead_legal('/hub/registro-2-eu', permite=False)
+        historico = lead_legal('/hub/registro-2-eu', permite=False)
+        historico.tags.remove(CONVERSION_SIN_COOKIES)
         lead_legal('/hub/video-2-eu?next=/hub/registro-2-eu')
         activos = self._barrer()
         self.assertCountEqual(
             [llamada.args[0] for llamada in activos['process_meta_capi'].delay.call_args_list],
-            [principal.pk, variante.pk],
+            [principal.pk, variante.pk, sin_cookies.pk],
         )

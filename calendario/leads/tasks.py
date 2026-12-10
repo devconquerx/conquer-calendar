@@ -4,6 +4,7 @@ from datetime import timedelta
 from celery import shared_task
 from django.conf import settings
 from django.utils import timezone
+from calendario.funnels.consentimiento import CONVERSION_SIN_COOKIES
 
 logger = logging.getLogger(__name__)
 
@@ -35,7 +36,8 @@ def process_meta_capi(self, lead_id, esperas=0):
     from calendario.leads.services import meta_capi
 
     lead = Lead.objects.get(pk=lead_id)
-    if lead.marketing_permitido is False:
+    if (lead.marketing_permitido is False
+            and not lead.tags.filter(name=CONVERSION_SIN_COOKIES).exists()):
         return
     meta_capi.push_lead(lead)
     lead.tags.add('meta_capi_done')
@@ -48,7 +50,8 @@ def process_tiktok_events(self, lead_id):
     from calendario.leads.services import tiktok_events
 
     lead = Lead.objects.get(pk=lead_id)
-    if lead.marketing_permitido is False:
+    if (lead.marketing_permitido is False
+            and not lead.tags.filter(name=CONVERSION_SIN_COOKIES).exists()):
         return
     tiktok_events.push_lead(lead)
     lead.tags.add('tiktok_events_done')
@@ -194,37 +197,41 @@ def dispatch_lead_tasks(lead_id):
     from calendario.leads.services.utils import get_school_code
 
     lead = Lead.objects.get(pk=lead_id)
+    lanzamiento = es_lead_de_lanzamiento(lead)
+    es_legal = get_school_code(lead) == 'cg'
+    sin_cookies = lead.marketing_permitido is False
+    meta_on = fires_pixel_lead(lead) or is_from_meta(lead)
+    tiktok_on = not es_legal and is_from_tiktok(lead)
+    google_on = is_from_google(lead) and (
+        bool(lead.gclid or lead.gbraid or lead.wbraid) if sin_cookies else not es_legal
+    )
+    if sin_cookies and (lanzamiento or meta_on or tiktok_on):
+        lead.tags.add(CONVERSION_SIN_COOKIES)
+    if not lanzamiento and sin_cookies and google_on:
+        lead.tags.add(GOOGLE_ADS_CLICK_DENIED)
 
-    # Respaldo en Supabase: siempre, de cualquier lead (también los de evento),
-    # independiente del origen y del CRM.
     process_supabase.delay(lead_id)
 
-    # Los leads de evento van SOLO al CRM (el respaldo de arriba no es un envío). No es una decisión nueva: en el
-    # escenario de Make esas ramas están apagadas y se ve en el log de
-    # ejecuciones —un evento de Blocks consume 2 operaciones (webhook + CRM) y
-    # uno de Languages con teléfono 3 (webhook + CRM + FunnelChat)—; si
-    # salieran correos, Respond.io o las CAPI habría 5 o más, y no existe
-    # ninguna ejecución por encima de 4.
-    if es_lead_de_lanzamiento(lead):
+    if lanzamiento:
+        # El CRM sigue enviando los lanzamientos con cookies autorizadas.
+        # Para los nuevos registros sin cookies, el CRM conserva su guardia;
+        # este calendario envía los eventos con el mismo ID del formulario.
+        if sin_cookies:
+            process_meta_capi.delay(lead_id)
+            process_tiktok_events.delay(lead_id)
         process_crm_send.delay(lead_id)
         logger.info('Lead %s: lanzamiento → CRM', lead_id)
         return
 
-    # Conquer Legal: Google Ads/TikTok los dispara el server container de sGTM
-    # — empujarlos también por API los duplicaría. Meta sí va por API (el sGTM
-    # no lo manda), con el token de su negocio (META_ACCESS_TOKEN_LEGAL).
-    es_legal = get_school_code(lead) == 'cg'
-
+    # En Legal, con cookies, Google Ads y TikTok siguen por sGTM. Sin cookies
+    # no se carga ese contenedor; Google puede recibir el clic por API.
     # Meta CAPI va para TODOS los leads de landings con pixel (cualquier fuente),
     # igual que el CRM viejo — no solo los de MetaAds (paridad y dedup del pixel).
-    permite_ads = lead.marketing_permitido is not False
-    if permite_ads and (fires_pixel_lead(lead) or is_from_meta(lead)):
+    if meta_on:
         process_meta_capi.delay(lead_id)
-    if permite_ads and not es_legal and is_from_tiktok(lead):
+    if tiktok_on:
         process_tiktok_events.delay(lead_id)
-    if not es_legal and is_from_google(lead) and (permite_ads or lead.gclid or lead.gbraid or lead.wbraid):
-        if not permite_ads:
-            lead.tags.add(GOOGLE_ADS_CLICK_DENIED)
+    if google_on:
         process_google_ads.delay(lead_id)
     # Respond.io: las etiquetas de lead (lead-<ABBR>, <ABBR>, región) se asignan
     # al crear el lead, tenga teléfono o no. Si llega sin teléfono, el contacto se
@@ -275,9 +282,14 @@ def sweep_incomplete_leads():
             process_supabase.delay(lead.pk)
             requeued += 1
 
-        # Misma regla que dispatch_lead_tasks: los de evento solo van al CRM,
-        # así que el sweep no debe reencolarles el resto de servicios.
         if es_lead_de_lanzamiento(lead):
+            if CONVERSION_SIN_COOKIES in tag_names:
+                if not tag_names & {'meta_capi_done', 'meta_capi_failed'}:
+                    process_meta_capi.delay(lead.pk)
+                    requeued += 1
+                if not tag_names & {'tiktok_events_done', 'tiktok_events_failed'}:
+                    process_tiktok_events.delay(lead.pk)
+                    requeued += 1
             if (settings.CRM_INGEST_ENABLED and lead.email
                     and 'crm_done' not in tag_names and 'crm_failed' not in tag_names):
                 process_crm_send.delay(lead.pk)
@@ -289,16 +301,17 @@ def sweep_incomplete_leads():
         es_legal = get_school_code(lead) == 'cg'
 
         permite_ads = lead.marketing_permitido is not False
-        if permite_ads and (fires_pixel_lead(lead) or is_from_meta(lead)) and 'meta_capi_done' not in tag_names and 'meta_capi_failed' not in tag_names:
+        envia_conversion = permite_ads or CONVERSION_SIN_COOKIES in tag_names
+        if envia_conversion and (fires_pixel_lead(lead) or is_from_meta(lead)) and 'meta_capi_done' not in tag_names and 'meta_capi_failed' not in tag_names:
             process_meta_capi.delay(lead.pk)
             requeued += 1
 
-        if permite_ads and not es_legal and is_from_tiktok(lead) and 'tiktok_events_done' not in tag_names and 'tiktok_events_failed' not in tag_names:
+        if envia_conversion and not es_legal and is_from_tiktok(lead) and 'tiktok_events_done' not in tag_names and 'tiktok_events_failed' not in tag_names:
             process_tiktok_events.delay(lead.pk)
             requeued += 1
 
-        if ((permite_ads or GOOGLE_ADS_CLICK_DENIED in tag_names)
-                and not es_legal and is_from_google(lead)
+        if (((permite_ads and not es_legal) or GOOGLE_ADS_CLICK_DENIED in tag_names)
+                and is_from_google(lead)
                 and 'google_ads_done' not in tag_names and 'google_ads_failed' not in tag_names):
             process_google_ads.delay(lead.pk)
             requeued += 1

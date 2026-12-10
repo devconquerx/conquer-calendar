@@ -15,7 +15,9 @@ export function readCookie(name) {
  * _ttp: reads TikTok Pixel browser cookie.
  */
 export function getPixelCookies() {
-  if (typeof window === 'undefined') return { _fbc: '', _fbp: '', _ttp: '' }
+  if (typeof window === 'undefined' || window.cqxMarketingPermitido !== true) {
+    return { _fbc: '', _fbp: '', _ttp: '' }
+  }
   const _fbp = readCookie('_fbp')
 
   let _fbc = readCookie('_fbc')
@@ -42,6 +44,7 @@ export function getPixelCookies() {
  * acepta la cookie entera, solo el id que va después del segundo punto.
  */
 export function getGoogleClickIdsFromCookies() {
+  if (typeof window === 'undefined' || window.cqxMarketingPermitido !== true) return {}
   const extraer = (valor) => {
     const partes = (valor || '').split('.')
     return partes.length >= 3 && partes[0] === 'GCL' ? partes.slice(2).join('.') : ''

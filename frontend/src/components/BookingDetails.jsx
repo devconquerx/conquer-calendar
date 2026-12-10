@@ -98,12 +98,13 @@ export default function BookingDetails({ slot, prefill, eventoInfo, prellamadaTo
         if (onBooked) {
           onBooked(result)
         } else {
-          if (result.emitir_schedule && result.schedule_event_id) fireAllSchedule({
+          if (result.emitir_schedule && result.schedule_event_id) await fireAllSchedule({
             eventId: result.schedule_event_id,
             journeyId: tracking.journeyId,
             schoolSlug: escuela,
             calendlyEventUuid: '',
             scheduleEventId: result.schedule_event_id,
+            email: email.trim(),
           })
           if (eventoInfo?.confirmacion_tipo === 'url' && eventoInfo?.confirmacion_url) {
             window.location.href = eventoInfo.confirmacion_url

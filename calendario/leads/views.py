@@ -150,6 +150,9 @@ def register_lead(request):
 
     from calendario.funnels.consentimiento import permite_marketing
     fields['marketing_permitido'] = permite_marketing(request)
+    if not fields['marketing_permitido']:
+        for campo in ('_fbp', '_fbc', '_ttp', '_ga', '_gid'):
+            fields.pop(campo, None)
     fields['ip_address'] = _get_client_ip(request)
     fields['date_submitted'] = timezone.now()
 

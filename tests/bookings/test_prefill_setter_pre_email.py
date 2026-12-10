@@ -112,17 +112,30 @@ class PrefillSetterPreEmailTest(TestCase):
         self.assertIsNone(ConversionLog.objects.get(reserva=reserva, platform='meta').lead_id)
 
     @patch('calendario.bookings.conversions.services.meta_capi.requests.post')
+    @patch('calendario.bookings.conversions.services.meta_capi.meta_access_token', return_value='test')
     @patch('calendario.bookings.services.hay_conflicto_calendario', return_value=False)
-    def test_schedule_directo_sin_permiso_no_emite_por_ningun_canal(self, _conflicto, post):
+    def test_schedule_directo_sin_permiso_emite_una_vez_sin_cookies(self, _conflicto, token, post):
+        self.event_type.slug_equipo = 'conquer-blocks-latam'
         self.event_type.crm_destino = 'schedule'
-        self.event_type.save(update_fields=['crm_destino'])
+        self.event_type.save(update_fields=['slug_equipo', 'crm_destino'])
         url = reverse('public_team:booking_submit', kwargs={'slug_equipo': self.event_type.slug_equipo})
         response = self.client.post(url, {
             'inicio_utc': slot_futuro().isoformat(), 'nombre_invitado': 'Reserva directa',
             'email_invitado': 'directa@example.com', 'telefono_invitado': '+34600123456',
         }, HTTP_X_VISITOR_COUNTRY='ES')
         reserva = Reserva.objects.get()
-        self.assertEqual(reserva.meta_directo, '')
-        self.assertNotContains(self.client.get(response.url), 'facebook.com/tr/')
+        self.assertIsNone(reserva.meta_directo)
+        self.assertNotIn(f'cqx_reserva_{reserva.pk}', response.cookies)
+        confirmacion = self.client.get(response.url, HTTP_X_VISITOR_COUNTRY='ES')
+        self.assertNotContains(confirmacion, '<img width="1" height="1"')
+        self.assertContains(confirmacion, 'cqx-schedule-pixel-sin-cookies')
+        self.assertNotContains(self.client.get(response.url), 'cqx-schedule-pixel-sin-cookies')
+
+        post.return_value.status_code = 200
+        post.return_value.text = '{"events_received":1}'
         push_schedule(reserva)
-        post.assert_not_called()
+        token.assert_called_once_with('cb')
+        evento = post.call_args.kwargs['json']['data'][0]
+        self.assertEqual(evento['event_id'], reserva.event_id)
+        self.assertNotIn('fbp', evento['user_data'])
+        self.assertNotIn('fbc', evento['user_data'])

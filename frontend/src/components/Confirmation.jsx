@@ -58,15 +58,16 @@ export default function Confirmation({ escuela = '', slug = '', search }) {
   useEffect(() => {
     if (vistaPrevia) return
     const id = consumeConfirmedSchedule(search ?? window.location.search)
-    if (!id || window.cqxMarketingPermitido === false) return
+    if (!id) return
     const calendlyEventUuid =
-      leer('cqx_calendly_event_uuid') || ''
+      window.cqxMarketingPermitido === true ? leer('cqx_calendly_event_uuid') || '' : ''
     fireAllSchedule({
       eventId: id,
       journeyId,
       schoolSlug: escuela,
       calendlyEventUuid,
       scheduleEventId: id,
+      email: new URLSearchParams(search ?? window.location.search).get('email'),
     })
   }, [journeyId, escuela, vistaPrevia, search])
 

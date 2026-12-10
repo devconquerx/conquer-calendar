@@ -10,6 +10,10 @@ const PIXEL_IDS = {
     ga4: 'G-LNCT8EQRDT',
     googleAds: {
       customerId: '6193039470',
+      web: {
+        lead: 'AW-725899560/pm2vCPak-oYYEKiykdoC',
+        schedule: 'AW-725899560/gKcRCPmk-oYYEKiykdoC',
+      },
       conversions: {
         lead: '7478637099',
         schedule: '7478385997',
@@ -22,6 +26,10 @@ const PIXEL_IDS = {
     ga4: 'G-9PGHQW52XM',
     googleAds: {
       customerId: '1192352539',
+      web: {
+        lead: 'AW-16625277654/95yLCNK41b0ZENa1xvc9',
+        schedule: 'AW-16625277654/gk0KCP-Bz70ZENa1xvc9',
+      },
       conversions: {
         lead: '7478395177',
         schedule: '7478652894',
@@ -34,9 +42,22 @@ const PIXEL_IDS = {
     ga4: 'G-FJBW5107MW',
     googleAds: {
       customerId: '1164152552',
+      web: {
+        lead: 'AW-16956085244/6utiCPSeg7MaEPynpZU_',
+        schedule: 'AW-16956085244/s185CPbzyr8aEPynpZU_',
+      },
       conversions: {
         lead: '7478389619',
         schedule: '7478647338',
+      },
+    },
+  },
+  conquerlegal: {
+    meta: '2428151880928158',
+    googleAds: {
+      web: {
+        lead: 'AW-18262406754/mj06CLbW98McEOLsmIRE',
+        schedule: 'AW-18262406754/Zw1RCLzW98McEOLsmIRE',
       },
     },
   },
@@ -51,6 +72,7 @@ const SCHOOL_ALIASES = {
   'conquer-ai': 'conquerblocks',
   'conquer-finance': 'conquerfinance',
   'conquer-languages': 'conquerlanguages',
+  'conquer-legal': 'conquerlegal',
 }
 
 export function normalizeSchool(slug) {

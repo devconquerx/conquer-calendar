@@ -10,6 +10,7 @@ from django.test import TestCase, override_settings
 
 from calendario.leads.models import Lead
 from calendario.leads.tasks import process_google_ads
+from calendario.funnels.consentimiento import VERSION
 
 
 def _post(client, **extra):
@@ -20,6 +21,13 @@ def _post(client, **extra):
 
 
 class RegisterLeadReintentoTest(TestCase):
+
+    def test_sin_aceptar_descarta_cookies_del_payload_pero_conserva_el_click(self):
+        primero = _post(self.client, gclid='click-url', _fbp='fbp', _fbc='fbc', _ttp='ttp').json()
+        lead = Lead.objects.get(pk=primero['id'])
+        self.assertIs(lead.marketing_permitido, False)
+        self.assertEqual(lead.gclid, 'click-url')
+        self.assertFalse(lead._fbp or lead._fbc or lead._ttp)
 
     def test_el_reintento_del_mismo_envio_devuelve_el_mismo_lead(self):
         primero = _post(self.client).json()
@@ -56,7 +64,7 @@ class RegisterLeadConsentimientoGoogleAdsTest(TestCase):
                 with self.subTest(escuela=escuela, pais=pais, decision=decision):
                     self.client.cookies.clear()
                     if decision is not None:
-                        self.client.cookies['cqx_consent'] = json.dumps({'v': 1, 'm': decision})
+                        self.client.cookies['cqx_consent'] = json.dumps({'v': VERSION, 'm': decision})
                     host = f'www.conquer{escuela}.com'
                     cuerpo = {
                         'name': 'Ana', 'email': 'ana@example.invalid',
@@ -88,13 +96,10 @@ class RegisterLeadConsentimientoGoogleAdsTest(TestCase):
                         self.assertEqual(evento['gclid'], 'clic-de-prueba')
                         self.assertEqual('userIdentifiers' in evento, permitido)
                         self.assertTrue(lead.tags.filter(name='google_ads_done').exists())
-                        if permitido:
-                            meta.assert_called_once_with(lead.pk)
-                        else:
-                            meta.assert_not_called()
+                        meta.assert_called_once_with(lead.pk)
 
     def test_sin_permiso_y_sin_identificador_de_clic_no_envia(self):
-        self.client.cookies['cqx_consent'] = json.dumps({'v': 1, 'm': 0})
+        self.client.cookies['cqx_consent'] = json.dumps({'v': VERSION, 'm': 0})
         with patch('calendario.leads.tasks.process_google_ads.delay') as encolar:
             respuesta = _post(self.client, utm_source='googleads')
         self.assertEqual(respuesta.status_code, 200)
@@ -102,7 +107,7 @@ class RegisterLeadConsentimientoGoogleAdsTest(TestCase):
 
     @override_settings(GOOGLE_ADS_DEVELOPER_TOKEN='prueba')
     def test_no_marca_como_aceptado_un_rechazo_en_http_200(self):
-        self.client.cookies['cqx_consent'] = json.dumps({'v': 1, 'm': 0})
+        self.client.cookies['cqx_consent'] = json.dumps({'v': VERSION, 'm': 0})
         respuesta = _post(self.client, gclid='clic-de-prueba')
         lead = Lead.objects.get(pk=respuesta.json()['id'])
         respuesta_google = Mock(status_code=200, text='{}')

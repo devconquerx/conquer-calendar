@@ -11,7 +11,7 @@
  *   puede usar cookies—, pero Meta y TikTok no lo entienden, así que no se
  *   cargan hasta que hay permiso de marketing. En LATAM y Estados Unidos el
  *   permiso es implícito y llega en cuanto arranca consentimiento.js; en la UE
- *   espera al botón. Sin permiso no se manda nada por esos dos.
+ *   espera al botón. El registro sin permiso usa el transporte sin cookies.
  *
  *   Carga diferida. Igual que `_sgtm_head.html`: los scripts se inyectan al
  *   primer gesto del visitante o, si no lo hay, en idle. Cargarlos en el <head>
@@ -156,7 +156,8 @@
     eventos.forEach(function (e) { w.removeEventListener(e, arrancar); });
     // Meta y TikTok solo si ya hay permiso; si llega después, los carga
     // `concederMarketing`.
-    if (marketing) { cargarGoogle(); cargarMeta(); cargarTikTok(); }
+    cargarGoogle();
+    if (marketing) { cargarMeta(); cargarTikTok(); }
   }
 
   eventos.forEach(function (e) { w.addEventListener(e, arrancar, { passive: true }); });
@@ -165,28 +166,38 @@
 
   // --------------------------------------------------------------- API
 
+  var registrosEnviados = new Set();
   w.cqxPixeles = {
     pageView: pageView,
     /* Registro en la pantalla de evento.
      *
      * datos: { event_id, email, telefono, nombre }
      *
-     * Las tres conversiones requieren marketing en el momento del registro.
+     * Google emite la señal limitada de Consent Mode con las cookies denegadas.
      */
     lead: function (datos) {
       datos = datos || {};
+      if (!datos.event_id || registrosEnviados.has(datos.event_id)) return;
+      registrosEnviados.add(datos.event_id);
       arrancar();
 
-      if (marketing && CFG.ads_conversion) {
+      if (CFG.ads_conversion) {
         gtag('event', 'conversion', {
           send_to: CFG.ads_conversion,
           // Con el mismo id que viaja al CRM, un reenvío o una recarga no
           // cuentan dos veces.
-          transaction_id: datos.event_id || '',
+          transaction_id: datos.event_id,
         });
       }
 
-      if (marketing) {
+      if (!marketing) {
+        if (w.cqxPixelSinCookies) w.cqxPixelSinCookies({
+          meta: CFG.meta, tiktok: CFG.tiktok,
+          metaEvent: CFG.evento_meta, tiktokEvent: CFG.evento_tiktok,
+          eventId: datos.event_id, email: datos.email,
+          contentName: 'Registro lanzamiento'
+        });
+      } else {
         if (w.fbq && CFG.evento_meta) {
           /* Advanced matching: se reinicia el píxel con los datos del
              registro (Meta los hashea en el navegador) antes de mandar el

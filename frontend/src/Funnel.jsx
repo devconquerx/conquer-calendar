@@ -191,13 +191,10 @@ export default function Funnel({ slug, escuela: escuelaProp = '', confirmationUr
     const params = new URLSearchParams(window.location.search)
     params.set('event_id', tracking.eventId)
     params.set('journey_id', tracking.journeyId)
-    if (window.cqxMarketingPermitido !== false) {
-      // Calendly devuelve el UUID; el ID enviado en su utm_term es el del
-      // formulario. Para el calendario propio manda el ID persistido en la reserva.
-      const id = typeof result === 'string' ? scheduleEventId
-        : result?.emitir_schedule ? result.schedule_event_id : null
-      prepareConfirmedSchedule(params, id)
-    }
+    // Para el calendario propio manda el ID persistido en la reserva.
+    const id = typeof result === 'string' ? scheduleEventId
+      : result?.emitir_schedule ? result.schedule_event_id : null
+    prepareConfirmedSchedule(params, id)
     // Closer sin setter en LATAM: la confirmación pide confirmar por WhatsApp
     // (lo decide el backend al reservar, ver funnels/autosetter.py).
     if (result?.confirmar_whatsapp === true) {
@@ -209,7 +206,7 @@ export default function Funnel({ slug, escuela: escuelaProp = '', confirmationUr
     // de Schedule leen el email de localStorage.calendly_email; lo dejamos
     // escrito antes de navegar para que enhanced conversions/CAPI lo lleven.
     const bookedEmail = outcome?.prefill?.email || params.get('email') || ''
-    if (bookedEmail) {
+    if (bookedEmail && window.cqxMarketingPermitido === true) {
       guardar('calendly_email', bookedEmail)
     }
     const etUrl = outcome?.evento_info?.confirmacion_tipo === 'url' && outcome?.evento_info?.confirmacion_url

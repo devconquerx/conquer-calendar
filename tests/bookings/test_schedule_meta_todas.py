@@ -50,3 +50,25 @@ class ScheduleMetaParaTodasTests(TestCase):
         finally:
             for p in ps: p.stop()
         meta.assert_called_once_with(reserva.pk)
+
+    def test_confirmacion_directa_sin_cookies_emite_pixel_una_sola_vez(self):
+        from calendario.bookings.views_public import _FIRMA_PIXEL_RESERVA
+
+        self.et.nombre = 'Conquer Blocks Latam'
+        self.et.save(update_fields=['nombre'])
+        reserva = self._reserva_sin_meta()
+        reserva.marketing_permitido = False
+        reserva.event_id = 'cita-sin-cookies'
+        reserva.save(update_fields=['marketing_permitido', 'event_id'])
+        url = f'/r/{reserva.confirmacion_token}/'
+        firma = _FIRMA_PIXEL_RESERVA.sign(str(reserva.pk))
+
+        sin_firma = self.client.get(url)
+        primera = self.client.get(url, {'pixel': firma})
+        segunda = self.client.get(url, {'pixel': firma})
+
+        self.assertNotContains(sin_firma, 'cqx-schedule-pixel-sin-cookies')
+        self.assertContains(primera, 'cqx-schedule-pixel-sin-cookies')
+        self.assertContains(primera, '"eventId": "cita-sin-cookies"')
+        self.assertNotIn('cqx_reserva_', str(primera.cookies))
+        self.assertNotContains(segunda, 'cqx-schedule-pixel-sin-cookies')

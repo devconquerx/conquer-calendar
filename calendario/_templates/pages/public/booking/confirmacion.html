@@ -4,6 +4,10 @@
 
 {% block layout %}
 {% if schedule_pixel_url %}<img width="1" height="1" alt="" referrerpolicy="no-referrer" src="{{ schedule_pixel_url }}">{% endif %}
+{% if schedule_pixel_sin_cookies %}
+  {{ schedule_pixel_sin_cookies|json_script:"cqx-schedule-pixel-sin-cookies" }}
+  <script src="{% static 'js/pixel-sin-cookies.js' %}" defer></script>
+{% endif %}
 <link rel="stylesheet" href="{% static 'css/fonts.css' %}">
 <style>
 :root {

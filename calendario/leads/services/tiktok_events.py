@@ -5,7 +5,7 @@ import requests
 
 from .utils import (
     hash_value, hash_phone, get_school_code, get_region_from_lead,
-    get_conversion_value, SCHOOL_PIXEL_TIKTOK,
+    get_conversion_value, SCHOOL_PIXEL_TIKTOK, es_lead_de_lanzamiento,
 )
 from ..models import ConversionLog
 
@@ -24,7 +24,9 @@ def push_lead(lead):
 
     pixel_id, access_token = config
     region = get_region_from_lead(lead)
-    value = get_conversion_value(region, 'lead')
+    lanzamiento = es_lead_de_lanzamiento(lead)
+    evento = 'LeadLanzamiento' if lanzamiento else 'SubmitForm'
+    value = 0 if lanzamiento else get_conversion_value(region, 'lead')
 
     user_data = {}
     if lead.email:
@@ -43,7 +45,7 @@ def push_lead(lead):
         user_data['user_agent'] = lead.user_agent
     if lead.ttclid:
         user_data['ttclid'] = lead.ttclid
-    if lead._ttp:
+    if lead.marketing_permitido is not False and lead._ttp:
         user_data['ttp'] = lead._ttp
     if lead.journey_id:
         user_data['external_id'] = hash_value(lead.journey_id)
@@ -58,7 +60,7 @@ def push_lead(lead):
     event_time = int(lead.date_submitted.timestamp()) if lead.date_submitted else int(time.time())
 
     event_data = {
-        'event': 'SubmitForm',
+        'event': evento,
         'event_time': event_time,
         'event_id': lead.event_id or f'lr-{lead.pk}',
         'user': {k: v for k, v in user_data.items() if v},
@@ -82,8 +84,8 @@ def push_lead(lead):
     log = ConversionLog(
         lead=lead,
         platform='tiktok',
-        event_name='SubmitForm',
-        event_id=lead.event_id,
+        event_name=evento,
+        event_id=event_data['event_id'],
         pixel_id=pixel_id,
         school=school_code,
         request_body=payload,

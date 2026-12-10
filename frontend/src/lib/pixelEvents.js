@@ -3,12 +3,11 @@
  *
  * El contenedor GTM se carga server-side en el <head> a través del loader
  * first-party (load.somos.<marca>.com → _includes/_sgtm_head.html). Es ese
- * contenedor el ÚNICO responsable de disparar Meta / GA4 / Google Ads / TikTok
- * hacia el server-side GTM.
+ * contenedor dispara Meta / GA4 / Google Ads / TikTok hacia el server-side GTM
+ * cuando hay permiso para cookies publicitarias.
  *
- * Por eso aquí NO llamamos a window.fbq / window.gtag / window.ttq: solo
- * empujamos eventos semánticos al dataLayer y GTM los recoge con sus triggers.
- * Las firmas públicas se mantienen para no tocar los componentes.
+ * Sin permiso, la etiqueta de Google Ads emite la señal de Consent Mode
+ * y Meta/TikTok usan el transporte web que no incorpora cookies.
  *
  * Eventos emitidos al dataLayer (configurar el trigger en el contenedor GTM):
  *   - 'virtual_page_view'  → PageView en cambios de etapa SPA (sin recarga)
@@ -17,7 +16,68 @@
  * El campo `event_id` permite la deduplicación con el server-side / CAPI.
  */
 
-import { normalizeSchool } from './pixelConfig'
+import { getPixelIds, normalizeSchool } from './pixelConfig'
+
+const googleAdsConfigured = new Set()
+const googleEventsSent = new Set()
+
+function fireSocialWithoutCookies({ schoolSlug, eventId, email, schedule = false }) {
+  const ids = getPixelIds(schoolSlug)
+  if (!ids) return
+  const { pathname, searchParams } = new URL(window.location.href)
+  const source = (searchParams.get('utm_source') || '').toLowerCase()
+  const fromMeta = source === 'metaads' || searchParams.has('fbclid')
+  const fromTikTok = source.includes('tiktok') || searchParams.has('ttclid')
+  const metaLanding = /evento-online|clase-online-gratuita/.test(pathname) ||
+    (normalizeSchool(schoolSlug) === 'conquerlegal' && /^\/hub\/registro-(2-eu|eu|latam|us)\/?$/.test(pathname))
+  const envio = window.cqxPixelSinCookies?.({
+    meta: (schedule || fromMeta || metaLanding) ? ids.meta : undefined,
+    tiktok: fromTikTok ? ids.tiktok : undefined,
+    metaEvent: schedule ? 'Schedule' : 'Lead',
+    // La deduplicación exige el mismo nombre que envía Events API.
+    tiktokEvent: schedule ? 'Schedule' : 'SubmitForm',
+    eventId,
+    email,
+  })
+  return envio?.catch(() => {})
+}
+
+function fireGoogleWithoutCookies(school, event, eventId) {
+  const action = getPixelIds(school)?.googleAds?.web?.[event]
+  if (!eventId || !action) return
+  const key = `${action}:${eventId}`
+  if (googleEventsSent.has(key)) return
+  googleEventsSent.add(key)
+
+  window.dataLayer = window.dataLayer || []
+  window.gtag = window.gtag || function () { window.dataLayer.push(arguments) }
+  const tagId = action.split('/')[0]
+  const page = new URL(window.location.href)
+  for (const key of [...page.searchParams.keys()]) {
+    if (!['gclid', 'gbraid', 'wbraid', 'gclsrc'].includes(key)) page.searchParams.delete(key)
+  }
+  page.hash = ''
+  const pageReferrer = document.referrer ? new URL(document.referrer).origin : ''
+  if (!googleAdsConfigured.has(tagId)) {
+    if (!googleAdsConfigured.size) window.gtag('js', new Date())
+    googleAdsConfigured.add(tagId)
+    window.gtag('config', tagId, {
+      send_page_view: false,
+      page_location: page.href,
+      page_referrer: pageReferrer,
+    })
+    const script = document.createElement('script')
+    script.async = true
+    script.src = `https://www.googletagmanager.com/gtag/js?id=${tagId}`
+    document.head.appendChild(script)
+  }
+  window.gtag('event', 'conversion', {
+    send_to: action,
+    transaction_id: eventId,
+    page_location: page.href,
+    page_referrer: pageReferrer,
+  })
+}
 
 // ---------------------------------------------------------------------------
 // DataLayer
@@ -63,6 +123,11 @@ export function fireAllLead({ eventId, journeyId, email, phone, name, schoolSlug
   const journeyKey = journeyId || '__no_journey__'
   if (_leadFiredJourneys.has(journeyKey)) return
   _leadFiredJourneys.add(journeyKey)
+  if (window.cqxMarketingPermitido === false) {
+    fireSocialWithoutCookies({ schoolSlug, eventId, email })
+    fireGoogleWithoutCookies(schoolSlug, 'lead', eventId)
+    return
+  }
   pushToDataLayer({
     event: 'form_submit_lead',
     school: normalizeSchool(schoolSlug),
@@ -86,7 +151,13 @@ export function fireAllLead({ eventId, journeyId, email, phone, name, schoolSlug
  * GTM mapea este evento a Meta Schedule, GA4 schedule_call, Google Ads
  * (schedule) y TikTok Schedule, enviándolos al server-side GTM.
  */
-export function fireAllSchedule({ eventId, journeyId, schoolSlug, calendlyEventUuid, scheduleEventId }) {
+export function fireAllSchedule({ eventId, journeyId, schoolSlug, calendlyEventUuid, scheduleEventId, email }) {
+  if (window.cqxMarketingPermitido === false) {
+    fireGoogleWithoutCookies(schoolSlug, 'schedule', scheduleEventId || eventId)
+    // Para una navegación inmediata, el llamador puede esperar hasta que el
+    // hash esté listo y fetch quede encolado, sin esperar a la red.
+    return fireSocialWithoutCookies({ schoolSlug, eventId: scheduleEventId || eventId, email, schedule: true })
+  }
   pushToDataLayer({
     event: 'calendly_scheduled',
     school: normalizeSchool(schoolSlug),

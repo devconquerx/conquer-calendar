@@ -432,7 +432,7 @@ class ReservarView(View):
             'ok': True,
             'confirmacion_token': str(reserva.confirmacion_token),
             'schedule_event_id': reserva.event_id,
-            'emitir_schedule': not reserva.es_reagendamiento and reserva.marketing_permitido is not False,
+            'emitir_schedule': not reserva.es_reagendamiento,
             # Closer sin setter en LATAM: la confirmación pide confirmar por WhatsApp
             'confirmar_whatsapp': confirmar_por_whatsapp(funnel, reserva),
         })

@@ -44,9 +44,11 @@
     ['utm_source','utm_medium','utm_campaign','utm_content','utm_term','utm_idcampaign',
      'utm_adsetid','utm_adid','utm_title','gclid','gbraid','wbraid','fbclid','msclkid',
      'dclid','ttclid','gclsrc'].forEach(function (k) { if (q.get(k)) datos[k] = q.get(k); });
-    ['_ga','_gid','_fbp','_fbc','_ttp'].forEach(function (k) {
-      var v = cookie(k); if (v) datos[k] = v;
-    });
+    if (window.cqxMarketingPermitido === true) {
+      ['_fbp','_fbc','_ttp'].forEach(function (k) {
+        var v = cookie(k); if (v) datos[k] = v;
+      });
+    }
     return datos;
   }
 

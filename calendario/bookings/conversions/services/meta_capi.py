@@ -48,9 +48,9 @@ def push_schedule(reserva):
             user_data['ph'] = [ph]
 
     if lead:
-        if lead._fbp:
+        if reserva.marketing_permitido is not False and lead.marketing_permitido is not False and lead._fbp:
             user_data['fbp'] = lead._fbp
-        if lead._fbc:
+        if reserva.marketing_permitido is not False and lead.marketing_permitido is not False and lead._fbc:
             user_data['fbc'] = lead._fbc
         # La IPv6 la resuelve el navegador (api64.ipify) porque el servidor solo
         # ve IPv4; si existe va primero, como hacía el CRM: la IPv4 móvil la
@@ -94,7 +94,7 @@ def push_schedule(reserva):
         event_id=event_data['event_id'],
         pixel_id=pixel_id,
         school=school_code,
-        request_body=payload,
+        request_body={'data': [event_data]},
     )
 
     try:

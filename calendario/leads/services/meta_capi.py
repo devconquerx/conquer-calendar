@@ -6,7 +6,7 @@ from django.conf import settings
 
 from .utils import (
     hash_value, hash_phone, get_school_code, get_region_from_lead,
-    get_conversion_value, SCHOOL_PIXEL_META, meta_access_token, external_id_meta,
+    get_conversion_value, SCHOOL_PIXEL_META, meta_access_token, external_id_meta, es_lead_de_lanzamiento,
 )
 from ..models import ConversionLog
 
@@ -40,9 +40,9 @@ def push_lead(lead):
         ph = hash_phone(lead.lead_phone, lead.lead_phone_prefix)
         if ph:
             user_data['ph'] = [ph]
-    if lead._fbp:
+    if lead.marketing_permitido is not False and lead._fbp:
         user_data['fbp'] = lead._fbp
-    if lead._fbc:
+    if lead.marketing_permitido is not False and lead._fbc:
         user_data['fbc'] = lead._fbc
     # La IPv6 la resuelve el navegador (api64.ipify) porque el servidor solo
     # ve IPv4; si existe va primero, como hacía el CRM: la IPv4 móvil la
@@ -57,14 +57,18 @@ def push_lead(lead):
         user_data['external_id'] = ext
 
     event_time = int(lead.date_submitted.timestamp()) if lead.date_submitted else int(time.time())
+    lanzamiento = es_lead_de_lanzamiento(lead)
+    evento = 'LeadLanzamiento' if lanzamiento else 'Lead'
 
     event_data = {
-        'event_name': 'Lead',
+        'event_name': evento,
         'event_time': event_time,
         'event_id': lead.event_id or f'lr-{lead.pk}',
         'action_source': 'website',
         'user_data': {k: v for k, v in user_data.items() if v},
-        'custom_data': {'value': value, 'currency': 'EUR'},
+        'custom_data': (
+            {'content_name': 'Registro lanzamiento'} if lanzamiento else {'value': value, 'currency': 'EUR'}
+        ),
     }
     if lead.page_url:
         event_data['event_source_url'] = lead.page_url
@@ -80,11 +84,11 @@ def push_lead(lead):
     log = ConversionLog(
         lead=lead,
         platform='meta',
-        event_name='Lead',
-        event_id=lead.event_id,
+        event_name=evento,
+        event_id=event_data['event_id'],
         pixel_id=pixel_id,
         school=school_code,
-        request_body=payload,
+        request_body={'data': [event_data]},
     )
 
     try:

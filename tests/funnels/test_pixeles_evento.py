@@ -158,7 +158,9 @@ class MetaYTikTokEsperanAlPermisoTest(TestCase):
 
     def test_no_reproduce_registros_anteriores_al_permiso(self):
         self.assertNotIn('pendientes.push', JS)
-        self.assertIn('if (marketing)', JS[JS.index('lead: function'):])
+        envio = JS[JS.index('lead: function'):]
+        self.assertIn('if (!marketing)', envio)
+        self.assertIn('w.cqxPixelSinCookies', envio)
 
 
 class NoSeCargaEnElHeadTest(TestCase):

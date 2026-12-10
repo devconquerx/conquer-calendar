@@ -1,5 +1,6 @@
 import logging
 import time
+from urllib.parse import parse_qs, urlsplit
 
 import requests
 from django.conf import settings
@@ -16,12 +17,33 @@ from .utils import build_schedule_ctx
 
 logger = logging.getLogger(__name__)
 
+GOOGLE_CLICK_IDS = ('gclid', 'gbraid', 'wbraid')
+
+
+def ids_de_clic_schedule(reserva, lead):
+    if reserva.marketing_permitido is not False:
+        return {campo: getattr(lead, campo, None) for campo in GOOGLE_CLICK_IDS}
+    # Un ID guardado antes pudo venir de una cookie. Solo usar IDs de URL.
+    for url in (reserva.url, getattr(lead, 'page_url', '')):
+        try:
+            query = parse_qs(urlsplit(url or '').query)
+        except ValueError:
+            continue
+        ids = {campo: query[campo][0] for campo in GOOGLE_CLICK_IDS if campo in query}
+        if ids:
+            return ids
+    return {}
+
 
 def push_schedule(reserva):
     """Send schedule conversion to Google Ads via REST API."""
     if reserva.es_reagendamiento:
         return
     s = build_schedule_ctx(reserva)
+    denegado = reserva.marketing_permitido is False
+    ids = ids_de_clic_schedule(reserva, s.lead)
+    if denegado and not ids:
+        return False
     school_code = s.school_code
     customer_id = SCHOOL_CUSTOMER_GOOGLE.get(school_code)
     actions = SCHOOL_CONVERSION_ACTIONS.get(school_code)
@@ -47,10 +69,6 @@ def push_schedule(reserva):
     value = get_conversion_value(s.region, 'schedule')
     order_id = s.event_id or f'sch-{reserva.pk}'
 
-    gclid = getattr(lead, 'gclid', '') or '' if lead else ''
-    gbraid = getattr(lead, 'gbraid', '') or '' if lead else ''
-    wbraid = getattr(lead, 'wbraid', '') or '' if lead else ''
-
     conversion = {
         'conversionAction': f'customers/{customer_id}/conversionActions/{conversion_action_id}',
         'orderId': str(order_id),
@@ -58,25 +76,23 @@ def push_schedule(reserva):
         'currencyCode': 'EUR',
         'conversionValue': float(value) if value > 0 else 0.0,
         'consent': {
-            'adUserData': 'GRANTED',
-            'adPersonalization': 'GRANTED',
+            'adUserData': 'DENIED' if denegado else 'GRANTED',
+            'adPersonalization': 'DENIED' if denegado else 'GRANTED',
         },
     }
 
-    if gclid:
-        conversion['gclid'] = gclid
-    elif gbraid:
-        conversion['gbraid'] = gbraid
-    elif wbraid:
-        conversion['wbraid'] = wbraid
+    for campo in GOOGLE_CLICK_IDS:
+        if ids.get(campo):
+            conversion[campo] = ids[campo]
+            break
 
     user_identifiers = []
-    if s.lead_email:
+    if not denegado and s.lead_email:
         user_identifiers.append({
             'userIdentifierSource': 'FIRST_PARTY',
             'hashedEmail': hash_value(s.lead_email),
         })
-    if s.lead_phone_number:
+    if not denegado and s.lead_phone_number:
         ph = hash_phone(s.lead_phone_number)
         if ph:
             user_identifiers.append({
@@ -119,7 +135,14 @@ def push_schedule(reserva):
         log.status_code = resp.status_code
         log.response_body = resp.text[:5000]
         log.execution_time_ms = elapsed
-        log.success = resp.status_code == 200
+        if resp.status_code == 200:
+            respuesta = resp.json()
+            error = respuesta.get('partialFailureError') or {}
+            log.success = not error.get('code') and any(
+                resultado.get('conversionAction') for resultado in respuesta.get('results', [])
+            )
+            if not log.success:
+                log.error_message = error.get('message') or 'Google no confirmó la conversión'
         log.save()
 
         logger.info('[Google Ads] Reserva %s status=%s (%dms)', reserva.pk, resp.status_code, elapsed)
@@ -131,3 +154,7 @@ def push_schedule(reserva):
         log.save()
         logger.log(nivel_de_fallo(e), '[Google Ads] Reserva %s error: %s', reserva.pk, e)
         raise
+
+    if resp.status_code == 429 or resp.status_code >= 500:
+        resp.raise_for_status()
+    return log.success

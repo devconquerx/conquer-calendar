@@ -56,6 +56,11 @@ def permite_marketing(request):
     return not _pide_permiso_previo(request)
 
 
+# Marca los registros nuevos admitidos en el envío sin cookies. El sweep no
+# debe reinterpretar rechazos anteriores ni recuperar sus conversiones.
+CONVERSION_SIN_COOKIES = 'conversion_sin_cookies'
+
+
 # Países donde se pregunta antes de activar nada.
 #
 # Los 27 del EEE más Islandia, Liechtenstein y Noruega (RGPD por el acuerdo del

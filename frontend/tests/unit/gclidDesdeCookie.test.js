@@ -1,6 +1,6 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { buildTrackingPayload } from '../../src/lib/utmParams'
-import { getGoogleClickIdsFromCookies } from '../../src/lib/cookies'
+import { getGoogleClickIdsFromCookies, getPixelCookies } from '../../src/lib/cookies'
 
 /* Si la URL del formulario no trae el gclid, el lead lo coge de la cookie del
    Conversion Linker de Google Ads (_gcl_aw / _gcl_gb), quitándole el prefijo
@@ -9,7 +9,28 @@ const borrar = (n) => { document.cookie = `${n}=; max-age=0; path=/` }
 const payload = (clickIds) => buildTrackingPayload({ eventId: 'e', journeyId: 'j', utmParams: {}, clickIds, pixelCookies: {} })
 
 describe('gclid desde la cookie de Google Ads', () => {
-  afterEach(() => { borrar('_gcl_aw'); borrar('_gcl_gb') })
+  beforeEach(() => { window.cqxMarketingPermitido = true })
+  afterEach(() => {
+    borrar('_gcl_aw')
+    borrar('_gcl_gb')
+    borrar('_fbp')
+    borrar('_fbc')
+    delete window.cqxMarketingPermitido
+    window.history.replaceState({}, '', '/')
+  })
+
+  it('sin permiso no lee cookies existentes ni crea _fbc por un clic en la URL', () => {
+    window.cqxMarketingPermitido = false
+    document.cookie = '_gcl_aw=GCL.1796220409.COOKIE; path=/'
+    document.cookie = '_fbp=fb.1.1.existente; path=/'
+    window.history.replaceState({}, '', '/?fbclid=CLIC')
+    expect(getPixelCookies()).toEqual({ _fbp: '', _fbc: '', _ttp: '' })
+    expect(document.cookie).not.toContain('_fbc=')
+    expect(payload({ gclid: 'URL' }).gclid).toBe('URL')
+    expect(payload({}).gclid).toBeUndefined()
+    window.cqxMarketingPermitido = true
+    expect(getPixelCookies()._fbc).toMatch(/\.CLIC$/)
+  })
 
   it('saca el gclid y el gbraid de las cookies', () => {
     document.cookie = '_gcl_aw=GCL.1796220409.Cj0KCQiA_abc-123; path=/'

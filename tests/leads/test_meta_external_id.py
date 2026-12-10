@@ -41,7 +41,8 @@ def _push_schedule(ctx):
     with patch.object(sched_meta, 'build_schedule_ctx', return_value=ctx), \
          patch.object(sched_meta, 'ConversionLog'), \
          patch.object(sched_meta.requests, 'post', return_value=_resp()) as post:
-        sched_meta.push_schedule(SimpleNamespace(pk=999, meta_directo=None, es_reagendamiento=False))
+        sched_meta.push_schedule(SimpleNamespace(pk=999, meta_directo=None, es_reagendamiento=False,
+                                                 marketing_permitido=True))
     return post.call_args.kwargs['json']['data'][0]['user_data']
 
 

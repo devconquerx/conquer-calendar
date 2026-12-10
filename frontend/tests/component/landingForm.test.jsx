@@ -50,6 +50,7 @@ describe('formulario de la landing', () => {
      (GTM va diferido). Si el formulario lo leyera al montar, un visitante nuevo
      lo mandaría siempre vacío. Tiene que leerlo al enviar. */
   it('manda el _fbp que el píxel puso después de montar', async () => {
+    window.cqxMarketingPermitido = true
     document.cookie = '_fbp=; max-age=0; path=/'
     const { container } = montar()
     document.cookie = '_fbp=fb.1.1700000000000.123456789; path=/'
@@ -57,6 +58,7 @@ describe('formulario de la landing', () => {
       expect((await enviar(container))._fbp).toBe('fb.1.1700000000000.123456789')
     } finally {
       document.cookie = '_fbp=; max-age=0; path=/'
+      delete window.cqxMarketingPermitido
     }
   })
 

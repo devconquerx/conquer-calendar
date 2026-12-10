@@ -11,6 +11,7 @@ from datetime import timedelta
 from celery import shared_task
 from django.conf import settings
 from django.utils import timezone
+from calendario.funnels.consentimiento import CONVERSION_SIN_COOKIES
 
 logger = logging.getLogger(__name__)
 
@@ -35,7 +36,8 @@ def process_schedule_meta_capi(self, reserva_id):
     from .conversions.services import meta_capi
 
     reserva = Reserva.objects.get(pk=reserva_id)
-    if reserva.marketing_permitido is False:
+    if (reserva.marketing_permitido is False
+            and not reserva.tags.filter(name=CONVERSION_SIN_COOKIES).exists()):
         return
     meta_capi.push_schedule(reserva)
     reserva.tags.add('sch_meta_capi_done')
@@ -48,7 +50,8 @@ def process_schedule_tiktok_events(self, reserva_id):
     from .conversions.services import tiktok_events
 
     reserva = Reserva.objects.get(pk=reserva_id)
-    if reserva.marketing_permitido is False:
+    if (reserva.marketing_permitido is False
+            and not reserva.tags.filter(name=CONVERSION_SIN_COOKIES).exists()):
         return
     tiktok_events.push_schedule(reserva)
     reserva.tags.add('sch_tiktok_events_done')
@@ -61,11 +64,13 @@ def process_schedule_google_ads(self, reserva_id):
     from .conversions.services import google_ads
 
     reserva = Reserva.objects.get(pk=reserva_id)
-    if reserva.marketing_permitido is False:
+    if (reserva.marketing_permitido is False
+            and not reserva.tags.filter(name=CONVERSION_SIN_COOKIES).exists()):
         return
-    google_ads.push_schedule(reserva)
-    reserva.tags.add('sch_google_ads_done')
-    logger.info('Reserva %s: sch_google_ads_done', reserva_id)
+    aceptada = google_ads.push_schedule(reserva)
+    tag = 'sch_google_ads_done' if aceptada else 'sch_google_ads_failed'
+    reserva.tags.add(tag)
+    logger.info('Reserva %s: %s', reserva_id, tag)
 
 
 @shared_task(**RETRY_POLICY)
@@ -222,6 +227,7 @@ def process_schedule_supabase(self, reserva_id):
 def dispatch_schedule_tasks(reserva_id):
     """Evalúa condiciones y encola las tareas de conversión para una reserva."""
     from .models import Reserva
+    from .conversions.services.google_ads import ids_de_clic_schedule
     from .conversions.services.utils import build_schedule_ctx
     from calendario.leads.services.utils import is_from_tiktok, is_from_google
 
@@ -232,11 +238,14 @@ def dispatch_schedule_tasks(reserva_id):
         logger.info('Reserva %s: tasks already dispatched, skipping', reserva_id)
         return
     reserva.tags.add('sch_tasks_dispatched')
+    sin_cookies = reserva.marketing_permitido is False
+    et = reserva.event_type
+    is_schedule = bool(et and et.crm_destino == 'schedule')
+    if is_schedule and sin_cookies and not reserva.es_reagendamiento:
+        reserva.tags.add(CONVERSION_SIN_COOKIES)
 
     # Respaldo en Supabase: siempre, independiente del origen, del CRM y del destino.
     process_schedule_supabase.delay(reserva_id)
-
-    et = reserva.event_type
 
     # Academia: al margen del CRM, lo decide `EventType.registrar_en_academia`
     # (hoy, las clases 1 a 1 de los profesores). Se filtra ya aquí para no
@@ -245,8 +254,6 @@ def dispatch_schedule_tasks(reserva_id):
     if et and et.registrar_en_academia:
         process_academia_sesion.delay(reserva_id)
         reserva.tags.add('sch_academia_dispatched')
-
-    is_schedule = bool(et and et.crm_destino == 'schedule')
 
     # Conversiones a plataformas de ads (Meta/TikTok/Google) + ActiveCampaign +
     # Respond.io: SOLO para reservas que se notifican al CRM como Schedule (hoy, la
@@ -270,14 +277,16 @@ def dispatch_schedule_tasks(reserva_id):
         # Conquer Legal: Google Ads/TikTok van por el server container de sGTM
         # (empujarlos también por API los duplicaría). Meta sí va por API, con
         # el token de su negocio (META_ACCESS_TOKEN_LEGAL); ver dispatch_lead_tasks.
-        if (s.school_code or '') == 'cg' or reserva.marketing_permitido is False:
+        if s.school_code == 'cg':
             tiktok_on = google_on = False
+        if sin_cookies:
+            google_on = bool(ids_de_clic_schedule(reserva, lead))
 
         # Meta va para TODAS las reservas Schedule, vengan de donde vengan, igual
         # que el Lead (ver dispatch_lead_tasks): el píxel dispara el Schedule de
         # todas, y el envío por servidor es su respaldo y su deduplicación por
         # event_id. TikTok y Google Ads siguen por fuente.
-        if reserva.meta_directo is None and reserva.marketing_permitido is not False:
+        if reserva.meta_directo is None:
             process_schedule_meta_capi.delay(reserva_id)
         if tiktok_on:
             process_schedule_tiktok_events.delay(reserva_id)
@@ -312,6 +321,7 @@ def dispatch_schedule_tasks(reserva_id):
 def sweep_incomplete_reservas():
     """Re-encola tareas cuyo tag sch_*_done falta (reservas de las últimas 24 h, creadas hace > 5 min)."""
     from .models import Reserva
+    from .conversions.services.google_ads import ids_de_clic_schedule
     from .conversions.services.utils import build_schedule_ctx
     from calendario.leads.services.utils import is_from_tiktok, is_from_google
 
@@ -374,11 +384,17 @@ def sweep_incomplete_reservas():
 
             # Mismo gate que dispatch_schedule_tasks: Legal manda Meta por API;
             # Google Ads/TikTok van por el server container de sGTM.
-            if (s.school_code or '') == 'cg' or reserva.marketing_permitido is False:
+            sin_cookies = reserva.marketing_permitido is False
+            admitida_sin_cookies = sin_cookies and CONVERSION_SIN_COOKIES in tag_names
+            if s.school_code == 'cg':
                 tiktok_on = google_on = False
+            if sin_cookies:
+                google_on = admitida_sin_cookies and bool(ids_de_clic_schedule(reserva, lead))
+                tiktok_on = tiktok_on and admitida_sin_cookies
 
             # Meta para todas las reservas Schedule (ver dispatch_schedule_tasks).
-            if (reserva.marketing_permitido is not False and reserva.meta_directo not in ('', 'pendiente')
+            if ((not sin_cookies and reserva.meta_directo not in ('', 'pendiente')
+                 or admitida_sin_cookies and reserva.meta_directo is None)
                     and 'sch_meta_capi_done' not in tag_names and 'sch_meta_capi_failed' not in tag_names):
                 process_schedule_meta_capi.delay(reserva.pk)
                 requeued += 1

@@ -3,6 +3,7 @@ from datetime import date, datetime, timedelta
 from uuid import uuid4
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
+from django.core.signing import BadSignature, TimestampSigner
 from django.db import transaction
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -15,7 +16,7 @@ from django.utils.http import urlencode
 
 from calendario.event_types.models import EventType, EnlaceUnico
 from calendario.funnels import consentimiento
-from calendario.leads.services.utils import SCHOOL_PIXEL_META
+from calendario.leads.services.utils import SCHOOL_PIXEL_META, hash_value
 from .conversions.services.utils import build_schedule_ctx
 from calendario.users.models import User
 from . import bloqueos, embed
@@ -35,6 +36,8 @@ from .services import (
 _DIAS_ES = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo']
 _MESES_ES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio',
              'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
+_FIRMA_PIXEL_RESERVA = TimestampSigner(salt='reserva-pixel-sin-cookies')
+_MARCA_PIXEL_RESERVA = 'pixel_web_sin_cookies'
 
 
 def _redirect_confirmacion(event_type, reserva):
@@ -592,9 +595,10 @@ class TeamBookingFormView(View):
         tz_ref = ZoneInfo(event_type.host.timezone)
         tz_visitante = _tz_visitante(request, tz_ref)
         nombre_final, email_final = _identidad(form, invitado)
+        permite_cookies = consentimiento.permite_marketing(request)
         meta_directo = None
-        if event_type.crm_destino == 'schedule' and event_type.confirmacion_tipo == 'default':
-            meta_directo = 'pendiente' if consentimiento.permite_marketing(request) else ''
+        if permite_cookies and event_type.crm_destino == 'schedule' and event_type.confirmacion_tipo == 'default':
+            meta_directo = 'pendiente'
         try:
             reserva = crear_reserva(
                 event_type=event_type,
@@ -606,7 +610,7 @@ class TeamBookingFormView(View):
                 timezone_invitado=str(tz_visitante),
                 tracking={
                     'url': form.cleaned_data.get('url', ''),
-                    'marketing_permitido': consentimiento.permite_marketing(request),
+                    'marketing_permitido': permite_cookies,
                     'setter': form.cleaned_data.get('setter', ''),
                     # El enlace directo no pasa por el funnel. Schedule necesita
                     # su propio ID incluso cuando el invitado ya tiene un Lead.
@@ -631,6 +635,11 @@ class TeamBookingFormView(View):
                 f'cqx_reserva_{reserva.pk}', reserva.event_id, httponly=True,
                 secure=request.is_secure(), samesite='Lax', path=response.url,
             )
+        elif (not permite_cookies and not reserva.reutilizada
+              and event_type.crm_destino == 'schedule' and event_type.confirmacion_tipo == 'default'):
+            response['Location'] = response.url + '?' + urlencode({
+                'pixel': _FIRMA_PIXEL_RESERVA.sign(str(reserva.pk)),
+            })
         return response
 
     def _render_with_errors(self, request, event_type, form, duplicado=None):
@@ -725,6 +734,17 @@ class ConfirmacionView(View):
                     'id': SCHOOL_PIXEL_META[escuela], 'ev': 'Schedule', 'eid': reserva.event_id,
                 })
                 transaction.on_commit(lambda: process_schedule_meta_capi.delay(reserva.pk), robust=True)
+        if self._reclamar_pixel_sin_cookies(reserva, request.GET.get('pixel', '')):
+            escuela = build_schedule_ctx(reserva, para_meta=True).school_code
+            if escuela in SCHOOL_PIXEL_META:
+                ctx['schedule_pixel_sin_cookies'] = {
+                    'meta': SCHOOL_PIXEL_META[escuela],
+                    'metaEvent': 'Schedule',
+                    'eventId': reserva.event_id,
+                    'emailHash': hash_value(reserva.email_invitado),
+                    # El path contiene el token privado de la reserva.
+                    'sinUrl': True,
+                }
         resp = render(request, 'pages/public/booking/confirmacion.html', ctx)
         resp['Cache-Control'] = 'private, no-store'
         if cookie in request.COOKIES:
@@ -737,6 +757,23 @@ class ConfirmacionView(View):
         if reserva.event_type.embebible:
             return embed.permitir_embebido(resp)
         return resp
+
+    @staticmethod
+    def _reclamar_pixel_sin_cookies(reserva, firma):
+        if not firma or not reserva.event_id or reserva.marketing_permitido is not False:
+            return False
+        try:
+            if _FIRMA_PIXEL_RESERVA.unsign(firma, max_age=300) != str(reserva.pk):
+                return False
+        except BadSignature:
+            return False
+        with transaction.atomic():
+            bloqueada = Reserva.objects.select_for_update().get(pk=reserva.pk)
+            if (bloqueada.es_reagendamiento or bloqueada.estado != Reserva.Estado.CONFIRMADA
+                    or bloqueada.tags.filter(name=_MARCA_PIXEL_RESERVA).exists()):
+                return False
+            bloqueada.tags.add(_MARCA_PIXEL_RESERVA)
+            return True
 
 
 class EnlaceCortoSMSView(View):
