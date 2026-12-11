@@ -6,14 +6,14 @@ const transporte = readFileSync(
 )
 const pixel = 'CTMK2ORC77U1LI1DFAD0'
 
-function cargarTransporte(permiso, pixelConfigurado = pixel) {
+function cargarTransporte(permiso, pixelConfigurado = pixel, enviarVista = () => Promise.resolve({ type: 'opaque' })) {
   const navegador = {
     cqxMarketingPermitido: permiso,
     document: {
       currentScript: { dataset: { cqxTiktokPageview: pixelConfigurado, cqxEscuela: 'conquer-blocks' } },
       getElementById: () => null,
     },
-    fetch: vi.fn().mockResolvedValue({}),
+    fetch: vi.fn((url) => url.includes('analytics.tiktok.com') ? enviarVista() : Promise.resolve()),
     crypto: { randomUUID: () => '0f696ab3-39c7-41d7-b8e9-122dc6b27bf9' },
     location: { href: 'https://www.conquerblocks.com/landing?ttclid=clic&email=privado%40example.invalid' },
   }
@@ -40,15 +40,26 @@ it('envía una vista de TikTok sin cookies ni SDK y conserva el clic sin exponer
   expect(opciones.body).not.toContain('privado')
 })
 
-it('omite únicamente la primera vista automática al aceptar en el mismo documento', () => {
-  const navegador = cargarTransporte(false)
+it.each([
+  ['falla', () => Promise.reject(new TypeError('Petición bloqueada'))],
+  ['está pendiente', () => new Promise(() => {})],
+  ['tiene respuesta opaca', () => Promise.resolve({ type: 'opaque', status: 0 })],
+])('si el envío sin cookies %s, conserva la primera vista del SDK con el mismo ID', async (_, enviarVista) => {
+  const navegador = cargarTransporte(false, pixel, enviarVista)
+  const [, opciones] = navegador.fetch.mock.calls.find(([url]) => url.includes('analytics.tiktok.com'))
+  const { event_id } = JSON.parse(opciones.body)
+  await Promise.resolve()
   navegador.cqxMarketingPermitido = true
   const cola = navegador.ttq
   cola._i = { [pixel]: [] }
   cola.push(['track', 'Lead'])
   cola.push(['page'])
   cola.push(['page'])
-  expect([...cola]).toEqual([['track', 'Lead'], ['page']])
+  expect([...cola]).toEqual([
+    ['track', 'Lead'],
+    ['track', 'Pageview', {}, { event_id }],
+    ['page'],
+  ])
   expect(cola.push).toBe(Array.prototype.push)
 })
 
