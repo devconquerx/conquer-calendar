@@ -10,7 +10,7 @@ export function readCookie(name) {
 
 /**
  * Get Meta and TikTok pixel cookies.
- * _fbc: reads cookie, fallback builds from fbclid URL param (for in-app browsers).
+ * _fbc: prefer the current Meta click over cookies from earlier visits.
  * _fbp: reads Meta Pixel browser cookie.
  * _ttp: reads TikTok Pixel browser cookie.
  */
@@ -20,13 +20,19 @@ export function getPixelCookies() {
   }
   const _fbp = readCookie('_fbp')
 
-  let _fbc = readCookie('_fbc')
-  if (!_fbc) {
-    const fbclid = new URLSearchParams(window.location.search).get('fbclid')
-    if (fbclid) {
-      _fbc = `fb.1.${Date.now()}.${fbclid}`
-      document.cookie = `_fbc=${_fbc}; max-age=${7 * 24 * 3600}; path=/; SameSite=Lax`
-    }
+  // El píxel y el respaldo local pueden dejar cookies de dominio y de host
+  // con el mismo nombre. Su orden no indica cuál corresponde al clic actual.
+  const fbclid = new URLSearchParams(window.location.search).get('fbclid')
+  const cookies = document.cookie.split(/;\s*/)
+    .filter((entry) => entry.startsWith('_fbc='))
+    .map((entry) => entry.slice(5).match(/^fb\.\d+\.(\d{13})\.([A-Za-z0-9_-]+)$/))
+    .filter(Boolean)
+    .sort((a, b) => Number(b[1]) - Number(a[1]))
+  let _fbc = cookies[0]?.[0] || ''
+  if (fbclid && /^[A-Za-z0-9_-]{1,236}$/.test(fbclid)) {
+    const actual = cookies.find((cookie) => cookie[2] === fbclid)
+    _fbc = actual?.[0] || `fb.1.${Date.now()}.${fbclid}`
+    if (!actual) document.cookie = `_fbc=${_fbc}; max-age=${7 * 24 * 3600}; path=/; SameSite=Lax`
   }
 
   const _ttp = readCookie('_ttp')

@@ -32,6 +32,36 @@ describe('gclid desde la cookie de Google Ads', () => {
     expect(getPixelCookies()._fbc).toMatch(/\.CLIC$/)
   })
 
+  it('actualiza el FBC de una visita anterior y conserva la fecha del nuevo clic', () => {
+    document.cookie = '_fbc=fb.1.1796220409000.anterior; path=/'
+    window.history.replaceState({}, '', '/?fbclid=nuevo_Clic-1')
+    const nuevo = getPixelCookies()._fbc
+    expect(nuevo).toMatch(/^fb\.1\.\d{13}\.nuevo_Clic-1$/)
+    expect(document.cookie).toContain(`_fbc=${nuevo}`)
+    expect(getPixelCookies()._fbc).toBe(nuevo)
+    window.history.replaceState({}, '', '/')
+    expect(getPixelCookies()._fbc).toBe(nuevo)
+  })
+
+  it('elige el clic correcto entre cookies homónimas sin renovar su fecha', () => {
+    window.history.replaceState({}, '', '/landing/?fbclid=actual')
+    document.cookie = '_fbc=fb.1.1796220409000.anterior; path=/landing'
+    document.cookie = '_fbc=fb.1.1796220509000.actual; path=/'
+    try {
+      expect(getPixelCookies()._fbc).toBe('fb.1.1796220509000.actual')
+    } finally {
+      document.cookie = '_fbc=; max-age=0; path=/landing'
+    }
+  })
+
+  it('sin permiso no reemplaza ni expone la cookie del clic anterior', () => {
+    window.cqxMarketingPermitido = false
+    document.cookie = '_fbc=fb.1.1796220409000.anterior; path=/'
+    window.history.replaceState({}, '', '/?fbclid=nuevo')
+    expect(getPixelCookies()._fbc).toBe('')
+    expect(document.cookie).toContain('_fbc=fb.1.1796220409000.anterior')
+  })
+
   it('saca el gclid y el gbraid de las cookies', () => {
     document.cookie = '_gcl_aw=GCL.1796220409.Cj0KCQiA_abc-123; path=/'
     document.cookie = '_gcl_gb=GCL.1796220409.0AAAAAB_xyz; path=/'
