@@ -109,7 +109,12 @@ def get_gtm_config(escuela):
     """Devuelve la config del contenedor GTM/sGTM para una escuela, o {}."""
     if not escuela:
         return {}
-    return GTM_CONFIG.get(str(escuela).strip().lower(), {})
+    escuela = str(escuela).strip().lower()
+    cfg = GTM_CONFIG.get(escuela)
+    if not cfg:
+        return {}
+    marca_pixel = 'conquer-blocks' if escuela in ('conquer-ai', 'conquerai') else escuela
+    return dict(cfg, escuela=escuela, tiktok_pixel=PIXELES_EVENTO.get(marca_pixel, {}).get('tiktok'))
 
 
 # ---------------------------------------------------------------------------

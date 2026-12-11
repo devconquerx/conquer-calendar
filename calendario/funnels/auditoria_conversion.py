@@ -17,7 +17,7 @@ _ESCUELAS = {
     'cf': 'cf', 'conquerfinance': 'cf',
     'cg': 'cg', 'conquerlegal': 'cg',
 }
-_EVENTOS = ('Lead', 'Schedule', 'SubmitForm', 'LeadLanzamiento')
+_EVENTOS = ('Lead', 'Schedule', 'SubmitForm', 'LeadLanzamiento', 'Pageview')
 _RUTAS_WEB = ('meta_http', 'tiktok_http', 'google_gtag', 'gtm_data_layer', 'meta_sdk', 'tiktok_sdk')
 _DECISIONES = ('aceptado', 'rechazado', 'sin_decidir', 'historico', 'desconocido')
 _MODOS = ('explicito', 'implicito', 'desconocido')

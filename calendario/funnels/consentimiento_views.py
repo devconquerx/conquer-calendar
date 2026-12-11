@@ -66,6 +66,7 @@ DOMINIOS = (
 # petición podría llegar tarde o fallar, y el diálogo se quedaría pintado pero
 # muerto, con los botones sin responder.
 _CONDUCTA = Path(__file__).resolve().parent.parent / 'static' / 'js' / 'consentimiento.js'
+_PIXEL_SIN_COOKIES = _CONDUCTA.with_name('pixel-sin-cookies.js')
 
 # Origen absoluto de los assets del banner (hoy solo la textura de cartón).
 #
@@ -101,6 +102,8 @@ def conquerx_cookies_js(request):
             request.get_host(), request.headers.get('Referer', '—'),
         )
 
+    gtm = get_gtm_config(escuela)
+    pixel_sin_cookies = ''
     try:
         conducta = _CONDUCTA.read_text(encoding='utf-8')
     except OSError:
@@ -109,6 +112,11 @@ def conquerx_cookies_js(request):
         logger.exception('No se pudo leer %s', _CONDUCTA)
         return HttpResponse('/* consentimiento no disponible */',
                             content_type='application/javascript', status=500)
+    if gtm.get('tiktok_pixel'):
+        try:
+            pixel_sin_cookies = _PIXEL_SIN_COOKIES.read_text(encoding='utf-8')
+        except OSError:
+            logger.exception('No se pudo leer %s', _PIXEL_SIN_COOKIES)
 
     ctx = {'consentimiento': consent.contexto(request, escuela)}
     cuerpo = render_to_string('js/conquerx-cookies.js', {
@@ -119,7 +127,8 @@ def conquerx_cookies_js(request):
         ),
         'markup': render_to_string('_includes/_consentimiento_markup.html', ctx, request),
         'conducta': conducta,
-        'gtm': get_gtm_config(escuela),
+        'gtm': gtm,
+        'pixel_sin_cookies': pixel_sin_cookies,
         'bloquear_cookiebot': request.GET.get('cookiebot') != '1',
     }, request)
 

@@ -48,6 +48,11 @@
     origen: 'bundle',
   };
 
+{% if pixel_sin_cookies %}
+{{ pixel_sin_cookies|safe }}
+  w.cqxPageViewTikTokSinCookies('{{ gtm.tiktok_pixel|escapejs }}', '{{ gtm.escuela|escapejs }}');
+{% endif %}
+
 {% if gtm.id %}
   // El snippet de Webflow crea el script e inserta el elemento inmediatamente.
   // Diferir su URL permite conservar su dataLayer y cargar el contenedor una sola vez.

@@ -24,7 +24,7 @@
   síncrono de siempre.
 
   Se "enchufa/desenchufa" desde aquí: sin gtm.id no se emite nada.
-{% endcomment %}{% if gtm.id %}
+{% endcomment %}{% load static %}{% if gtm.id %}
 <!-- Google Tag Manager (first-party sGTM loader, carga diferida) -->
 <script>
 (function (w, d, s, l) {
@@ -62,5 +62,9 @@
   else { w.addEventListener('load', function () { setTimeout(load, 2500); }); }
 })(window, document, 'script', 'dataLayer');
 </script>
+{% if gtm.tiktok_pixel %}
+<script src="{% static 'js/pixel-sin-cookies.js' %}" defer
+        data-cqx-tiktok-pageview="{{ gtm.tiktok_pixel }}" data-cqx-escuela="{{ gtm.escuela }}"></script>
+{% endif %}
 <!-- End Google Tag Manager -->
 {% endif %}

@@ -36,7 +36,8 @@
     evento_tiktok: '{{ pixeles.evento_tiktok }}'
   };
 </script>
-<script src="{% static 'js/pixel-sin-cookies.js' %}" defer></script>
+<script src="{% static 'js/pixel-sin-cookies.js' %}" defer
+        data-cqx-tiktok-pageview="{{ pixeles.tiktok }}" data-cqx-escuela="{{ pixeles.escuela }}"></script>
 <script src="{% static 'js/pixeles-evento.js' %}" defer></script>
 <!-- Fin píxeles de lanzamiento -->
 {% endif %}

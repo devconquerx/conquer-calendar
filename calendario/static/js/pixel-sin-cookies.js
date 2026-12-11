@@ -130,9 +130,39 @@
         context: contexto,
         properties: datos.contentName ? { content_name: datos.contentName } : {}
       }));
-      w.cqxAuditarConversion(datos.escuela, datos.tiktokEvent, datos.eventId, 'tiktok_http', campos, estado);
+      // Muestrear las vistas, que tienen mucho más volumen que las conversiones.
+      if (datos.tiktokEvent !== 'Pageview' || Math.random() < 0.1) {
+        w.cqxAuditarConversion(datos.escuela, datos.tiktokEvent, datos.eventId, 'tiktok_http', campos, estado);
+      }
     }
   };
+
+  w.cqxPageViewTikTokSinCookies = function (pixel, escuela) {
+    if (!pixel || w.cqxMarketingPermitido !== false || w.ttq || typeof w.fetch !== 'function') return;
+
+    // Los snippets de GTM y lanzamientos conservan window.ttq y encolan
+    // ["page"] al iniciar el SDK. Si la persona acepta en este documento,
+    // omitir solo ese primer PageView: ya salió sin cookies. Las conversiones
+    // y las demás operaciones de la cola se procesan normalmente.
+    var cola = w.ttq = [];
+    cola.push = function (comando) {
+      if (cola._i?.[pixel] && Array.isArray(comando) && comando.length === 1 && comando[0] === 'page') {
+        delete cola.push;
+        return cola.length;
+      }
+      return Array.prototype.push.apply(cola, arguments);
+    };
+
+    var id = w.crypto?.randomUUID?.() || Date.now() + '_' + Math.random().toString(36).slice(2, 8);
+    w.cqxPixelSinCookies({
+      escuela: escuela, tiktok: pixel, tiktokEvent: 'Pageview', eventId: id,
+    });
+  };
+
+  var script = w.document.currentScript;
+  if (script?.dataset.cqxTiktokPageview) {
+    w.cqxPageViewTikTokSinCookies(script.dataset.cqxTiktokPageview, script.dataset.cqxEscuela);
+  }
   var reserva = w.document.getElementById('cqx-schedule-pixel-sin-cookies');
   if (reserva) w.cqxPixelSinCookies(JSON.parse(reserva.textContent));
 })(window);

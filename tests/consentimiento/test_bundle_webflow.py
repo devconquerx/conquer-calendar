@@ -94,3 +94,14 @@ class BundleConsentimientoTest(TestCase):
     def test_no_se_monta_dos_veces_en_una_página_de_django(self):
         """Las plantillas de Django ya traen el banner entero."""
         self.assertIn('if (w.__CONSENTIMIENTO__) return;', self._cuerpo())
+
+    def test_vista_tiktok_sin_cookies_solo_en_marcas_con_pixel(self):
+        destinos = {
+            'conquer-blocks': 'CTMK2ORC77U1LI1DFAD0',
+            'conquer-languages': 'CVIQE0JC77U02UO7SEC0',
+            'conquer-finance': 'D03U523C77U9QS83BBI0',
+        }
+        for escuela, pixel in destinos.items():
+            with self.subTest(escuela=escuela):
+                self.assertIn(f"w.cqxPageViewTikTokSinCookies('{pixel}',", self._cuerpo(marca=escuela))
+        self.assertNotIn('cqxPageViewTikTokSinCookies', self._cuerpo(marca='conquer-legal'))
