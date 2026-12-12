@@ -17,7 +17,7 @@ from django.utils.http import urlencode
 from calendario.event_types.models import EventType, EnlaceUnico
 from calendario.funnels import consentimiento
 from calendario.funnels.auditoria_conversion import registrar_conversion
-from calendario.leads.services.utils import SCHOOL_PIXEL_META, hash_value
+from calendario.leads.services.utils import SCHOOL_PIXEL_META, hash_value, get_conversion_value
 from .conversions.services.utils import build_schedule_ctx
 from calendario.users.models import User
 from . import bloqueos, embed
@@ -726,7 +726,8 @@ class ConfirmacionView(View):
                 and request.get_signed_cookie(cookie, default=None) == reserva.event_id):
             from .tasks import process_schedule_meta_capi
 
-            escuela = build_schedule_ctx(reserva, para_meta=True).school_code
+            contexto = build_schedule_ctx(reserva, para_meta=True)
+            escuela = contexto.school_code
             permitido = consentimiento.permite_marketing(request) and escuela in SCHOOL_PIXEL_META
             reclamada = Reserva.objects.filter(
                 pk=reserva.pk, meta_directo='pendiente', es_reagendamiento=False,
@@ -736,17 +737,20 @@ class ConfirmacionView(View):
                 # Sin URL del documento: contiene el token privado de la reserva.
                 ctx['schedule_pixel_url'] = 'https://www.facebook.com/tr/?' + urlencode({
                     'id': SCHOOL_PIXEL_META[escuela], 'ev': 'Schedule', 'eid': reserva.event_id,
+                    'cd[value]': get_conversion_value(contexto.region, 'schedule'), 'cd[currency]': 'EUR',
                 })
                 registrar_conversion(request, reserva.event_id, escuela, 'Schedule', True, ruta='meta_img_html')
                 transaction.on_commit(lambda: process_schedule_meta_capi.delay(reserva.pk), robust=True)
         if self._reclamar_pixel_sin_cookies(reserva, request.GET.get('pixel', '')):
-            escuela = build_schedule_ctx(reserva, para_meta=True).school_code
+            contexto = build_schedule_ctx(reserva, para_meta=True)
+            escuela = contexto.school_code
             if escuela in SCHOOL_PIXEL_META:
                 decision, modo = consentimiento.estado_banner(request)
                 ctx['schedule_pixel_sin_cookies'] = {
                     'escuela': escuela,
                     'meta': SCHOOL_PIXEL_META[escuela],
                     'metaEvent': 'Schedule',
+                    'metaValue': get_conversion_value(contexto.region, 'schedule'),
                     'eventId': reserva.event_id,
                     'emailHash': hash_value(reserva.email_invitado),
                     'estadoBanner': {'decision': decision, 'modo': modo, 'permiso': False},

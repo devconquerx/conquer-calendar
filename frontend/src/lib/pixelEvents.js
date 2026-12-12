@@ -18,6 +18,7 @@
  */
 
 import { getPixelIds, normalizeSchool } from './pixelConfig'
+import { metaValue, prepareMeta } from './metaPixel'
 
 const googleAdsConfigured = new Set()
 const googleEventsSent = new Set()
@@ -60,7 +61,7 @@ function fireTikTokWithCookies({ schoolSlug, eventId, event, email }) {
   return envio
 }
 
-function fireSocialWithoutCookies({ schoolSlug, eventId, email, schedule = false }) {
+function fireSocialWithoutCookies({ schoolSlug, eventId, email, schedule = false, value }) {
   const ids = getPixelIds(schoolSlug)
   if (!ids) return
   const { pathname, searchParams } = new URL(window.location.href)
@@ -74,6 +75,7 @@ function fireSocialWithoutCookies({ schoolSlug, eventId, email, schedule = false
     meta: (schedule || fromMeta || metaLanding) ? ids.meta : undefined,
     tiktok: fromTikTok ? ids.tiktok : undefined,
     metaEvent: schedule ? 'Schedule' : 'Lead',
+    metaValue: value,
     // TikTok normaliza el nombre histórico SubmitForm de Events API a Lead.
     tiktokEvent: schedule ? 'Schedule' : 'Lead',
     eventId,
@@ -150,28 +152,30 @@ export function fireAllPageView() {
   })
 }
 
-// Guard anti doble-disparo: el Lead debe contar UNA sola vez por recorrido.
-// Algunos funnels llaman a fireAllLead en dos puntos (al enviar la landing y
-// de nuevo tras el resolver del StepForm). Como el SPA es un único page-load
-// por recorrido, deduplicamos por journey_id con un Set a nivel de módulo (que
-// persiste durante toda la sesión); el primer disparo gana y los siguientes son
-// no-op. Así no se cuenta el lead dos veces en GA4/Google Ads.
-const _leadFiredJourneys = new Set()
+// Landing y StepForm comparten el evento, incluso tras recargar el segundo.
+// Un mismo visitante puede enviar otro registro con otro event_id.
+const firedLeads = new Set()
 
 /**
  * Lead — al enviar el formulario.
  * GTM envía Meta/GA4/Google; TikTok normaliza el SubmitForm de Events API al
- * mismo evento Lead que manda el SDK. Idempotente por journey_id.
+ * mismo evento Lead que manda el SDK. Idempotente por escuela y evento.
  */
-export function fireAllLead({ eventId, journeyId, email, phone, name, schoolSlug, fbp, fbc }) {
-  const journeyKey = journeyId || '__no_journey__'
-  if (_leadFiredJourneys.has(journeyKey)) return
-  _leadFiredJourneys.add(journeyKey)
+export function fireAllLead({ eventId, journeyId, email, phone, name, schoolSlug, fbp, fbc, region }) {
+  const key = `cqx_sent_lead:${normalizeSchool(schoolSlug)}:${eventId || journeyId}`
+  if (firedLeads.has(key)) return
+  try {
+    if (sessionStorage.getItem(key)) return
+    sessionStorage.setItem(key, '1')
+  } catch { /* El Set sigue cubriendo la SPA. */ }
+  firedLeads.add(key)
+  const value = metaValue(region)
   if (window.cqxMarketingPermitido === false) {
-    fireSocialWithoutCookies({ schoolSlug, eventId, email })
+    fireSocialWithoutCookies({ schoolSlug, eventId, email, value })
     fireGoogleWithoutCookies(schoolSlug, 'lead', eventId)
     return
   }
+  prepareMeta({ schoolSlug, event: 'Lead', id: eventId, journeyId, email, phone, name, value })
   pushToDataLayer({
     event: 'form_submit_lead',
     school: normalizeSchool(schoolSlug),
@@ -198,13 +202,14 @@ export function fireAllLead({ eventId, journeyId, email, phone, name, schoolSlug
  * Schedule — tras agendar la llamada en Calendly.
  * GTM envía Meta/GA4/Google; el SDK de TikTok recibe el ID de la cita.
  */
-export function fireAllSchedule({ eventId, journeyId, schoolSlug, calendlyEventUuid, scheduleEventId, email }) {
+export function fireAllSchedule({ eventId, journeyId, schoolSlug, calendlyEventUuid, scheduleEventId, email, name, phone, region, value = metaValue(region, true) }) {
   if (window.cqxMarketingPermitido === false) {
     fireGoogleWithoutCookies(schoolSlug, 'schedule', scheduleEventId || eventId)
     // Para una navegación inmediata, el llamador puede esperar hasta que el
     // hash esté listo y fetch quede encolado, sin esperar a la red.
-    return fireSocialWithoutCookies({ schoolSlug, eventId: scheduleEventId || eventId, email, schedule: true })
+    return fireSocialWithoutCookies({ schoolSlug, eventId: scheduleEventId || eventId, email, schedule: true, value })
   }
+  prepareMeta({ schoolSlug, event: 'Schedule', id: scheduleEventId || eventId, journeyId, email, phone, name, value })
   pushToDataLayer({
     event: 'calendly_scheduled',
     school: normalizeSchool(schoolSlug),

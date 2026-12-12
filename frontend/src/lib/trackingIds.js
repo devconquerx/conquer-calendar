@@ -37,6 +37,31 @@ export function generateEventId() {
   return `${Date.now()}_${randomSuffix()}`
 }
 
+// La entrada del historial sobrevive a «atrás» y a recargar la landing.
+// Cada registro tiene su ID, sin guardar el correo ni derivarlo del journey
+// (que también se reutiliza en visitas independientes).
+const leadIds = new Map()
+export async function leadEventId(visitId, school, email) {
+  let seed = visitId
+  try {
+    const state = window.history.state
+    seed = state?.cqxLeadSeed || visitId
+    if (!state?.cqxLeadSeed) window.history.replaceState({ ...state, cqxLeadSeed: seed }, '')
+  } catch { /* En iframes restringidos basta la visita en memoria. */ }
+  const key = JSON.stringify([seed, school, email.trim().toLowerCase()])
+  if (!leadIds.has(key)) {
+    leadIds.set(key, (async () => {
+      try {
+        const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(key))
+        return Array.from(new Uint8Array(digest, 0, 16), b => b.toString(16).padStart(2, '0')).join('')
+      } catch {
+        return generateEventId()
+      }
+    })())
+  }
+  return leadIds.get(key)
+}
+
 /**
  * Event ID del recorrido del funnel. Lee primero el `event_id` de la URL (que
  * la landing propaga a través de video → stepform) y, si no está, genera uno

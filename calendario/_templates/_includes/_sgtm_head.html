@@ -48,7 +48,7 @@
     var f = d.getElementsByTagName(s)[0], j = d.createElement(s), dl = l != 'dataLayer' ? '&l=' + l : '';
     j.async = true;
     j.src = 'https://' + domain + '/' + path + '?st=' + st + dl +
-      (w.cqxConfirmedScheduleV2 ? '&cqx_schedule=2' : '');
+      (w.cqxConfirmedScheduleV2 ? '&cqx_schedule=2&cqx_meta=1' : '');
     f.parentNode.insertBefore(j, f);
   }
   w.addEventListener('cqx:consent', function (event) {

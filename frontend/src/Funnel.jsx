@@ -194,7 +194,7 @@ export default function Funnel({ slug, escuela: escuelaProp = '', confirmationUr
     // Para el calendario propio manda el ID persistido en la reserva.
     const id = typeof result === 'string' ? scheduleEventId
       : result?.emitir_schedule ? result.schedule_event_id : null
-    prepareConfirmedSchedule(params, id)
+    prepareConfirmedSchedule(params, id, result?.schedule_value)
     // Closer sin setter en LATAM: la confirmación pide confirmar por WhatsApp
     // (lo decide el backend al reservar, ver funnels/autosetter.py).
     if (result?.confirmar_whatsapp === true) {
@@ -296,6 +296,7 @@ export default function Funnel({ slug, escuela: escuelaProp = '', confirmationUr
       // Dispara el evento Lead en todas las plataformas (Meta/Google/GA4/TikTok)
       const cookiesPixel = tracking.leerPixelCookies()
       fireAllLead({
+        region: slug,
         eventId: tracking.eventId,
         journeyId: tracking.journeyId,
         email: finalRespuestas.email || '',

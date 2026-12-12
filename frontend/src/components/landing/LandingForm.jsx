@@ -6,6 +6,7 @@ import Spinner from '../shared/Spinner'
 import useTracking from '../../hooks/useTracking'
 import useGeoLocation from '../../hooks/useGeoLocation'
 import { fireAllLead } from '../../lib/pixelEvents'
+import { leadEventId } from '../../lib/trackingIds'
 import { registerLead } from '../../api'
 import { useRouter } from '../../lib/router'
 import { autocorrectEmail } from '../../lib/emailCorrection'
@@ -65,7 +66,7 @@ export default function LandingForm({ program, region, formConfig, school, theme
   const phoneHoneypotRef = useRef(null)
   const dropdownRef = useRef(null)
   const searchInputRef = useRef(null)
-  const { eventId, journeyId, leerPixelCookies, buildFullPayload } = useTracking()
+  const { visitId, setEventId, journeyId, leerPixelCookies, buildFullPayload } = useTracking()
   const { countryCode: geoCountryCode, loading: geoLoading } = useGeoLocation()
 
   // `themeOverride` llega cuando la página fuerza una variante de diseño (hoy:
@@ -277,10 +278,13 @@ export default function LandingForm({ program, region, formConfig, school, theme
       }
     }
 
+    const eventId = await leadEventId(visitId, school?.slug, trimmedEmail)
+    setEventId(eventId)
     const trackingPayload = buildFullPayload()
 
     const body = {
       ...trackingPayload,
+      event_id: eventId,
       name: trimmedName,
       email: trimmedEmail,
       escuela: school?.slug || '',
@@ -318,7 +322,7 @@ export default function LandingForm({ program, region, formConfig, school, theme
     // Dispara el evento Lead en todas las plataformas
     const cookiesPixel = leerPixelCookies()
     fireAllLead({
-      eventId, journeyId,
+      eventId, journeyId, region,
       email: trimmedEmail,
       phone: phoneData,
       name: trimmedName,

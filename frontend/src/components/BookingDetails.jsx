@@ -104,6 +104,9 @@ export default function BookingDetails({ slot, prefill, eventoInfo, prellamadaTo
             schoolSlug: escuela,
             calendlyEventUuid: '',
             scheduleEventId: result.schedule_event_id,
+            value: result.schedule_value,
+            name: nombre.trim(),
+            phone: telefono.trim(),
             email: email.trim(),
           })
           if (eventoInfo?.confirmacion_tipo === 'url' && eventoInfo?.confirmacion_url) {

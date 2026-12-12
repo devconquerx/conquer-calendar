@@ -57,8 +57,11 @@ export default function Confirmation({ escuela = '', slug = '', search }) {
 
   useEffect(() => {
     if (vistaPrevia) return
-    const id = consumeConfirmedSchedule(search ?? window.location.search)
+    const query = search ?? window.location.search
+    const details = {}
+    const id = consumeConfirmedSchedule(query, details)
     if (!id) return
+    const params = new URLSearchParams(query)
     const calendlyEventUuid =
       window.cqxMarketingPermitido === true ? leer('cqx_calendly_event_uuid') || '' : ''
     fireAllSchedule({
@@ -67,9 +70,13 @@ export default function Confirmation({ escuela = '', slug = '', search }) {
       schoolSlug: escuela,
       calendlyEventUuid,
       scheduleEventId: id,
-      email: new URLSearchParams(search ?? window.location.search).get('email'),
+      email: params.get('email'),
+      name: params.get('name') || params.get('fullname'),
+      phone: params.get('phone'),
+      value: details.value,
+      region: slug,
     })
-  }, [journeyId, escuela, vistaPrevia, search])
+  }, [journeyId, escuela, vistaPrevia, search, slug])
 
   // Rediseño Conquer Lab: solo con `?diseno=lab` (llega en el query desde el
   // StepForm) y si la marca trae su bloque `lab`. El Schedule de arriba se

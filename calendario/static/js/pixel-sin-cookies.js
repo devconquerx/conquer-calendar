@@ -106,6 +106,10 @@
       });
       if (pagina) meta.set('dl', pagina.href);
       if (email) meta.set('ud[em]', email);
+      if (datos.metaValue > 0) {
+        meta.set('cd[value]', String(datos.metaValue));
+        meta.set('cd[currency]', 'EUR');
+      }
       if (datos.contentName) meta.set('cd[content_name]', datos.contentName);
       enviar('https://www.facebook.com/tr/', meta);
       w.cqxAuditarConversion(datos.escuela, datos.metaEvent, datos.eventId, 'meta_http', campos, estado);

@@ -54,7 +54,7 @@ it('sin cookies usa el mismo ID para Meta y TikTok cuando corresponde por origen
   expect(window.cqxPixelSinCookies).toHaveBeenLastCalledWith({
     escuela: 'conquerblocks',
     meta: '921361326426436', tiktok: 'CTMK2ORC77U1LI1DFAD0', metaEvent: 'Lead',
-    tiktokEvent: 'Lead', eventId: 'lead-3', email: 'ana@example.invalid',
+    tiktokEvent: 'Lead', eventId: 'lead-3', email: 'ana@example.invalid', metaValue: 1,
   })
 
   window.history.replaceState({}, '', '/confirmacion-llamada')

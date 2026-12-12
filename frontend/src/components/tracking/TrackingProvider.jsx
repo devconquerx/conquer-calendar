@@ -7,7 +7,8 @@ import { pushToDataLayer } from '../../lib/pixelEvents'
 export const TrackingContext = createContext(null)
 
 export default function TrackingProvider({ children }) {
-  const [eventId] = useState(() => getOrCreateEventId())
+  const [visitId] = useState(() => getOrCreateEventId())
+  const [eventId, setEventId] = useState(visitId)
   const [journeyId] = useState(() => getOrCreateJourneyId())
   // uuid de la Prellamada: se reutiliza durante 24h (ver trackingIds.js), para
   // que volver a entrar al embudo caiga en la MISMA Prellamada en vez de crear
@@ -63,6 +64,8 @@ export default function TrackingProvider({ children }) {
 
   const value = useMemo(
     () => ({
+      visitId,
+      setEventId,
       eventId,
       journeyId,
       prellamadaUuid,
@@ -73,7 +76,7 @@ export default function TrackingProvider({ children }) {
       generateScheduleEventId,
       buildFullPayload,
     }),
-    [eventId, journeyId, prellamadaUuid, utmParams, clickIds, leerPixelCookies, generateNewEventId, buildFullPayload]
+    [visitId, eventId, journeyId, prellamadaUuid, utmParams, clickIds, leerPixelCookies, generateNewEventId, buildFullPayload]
   )
 
   return <TrackingContext.Provider value={value}>{children}</TrackingContext.Provider>

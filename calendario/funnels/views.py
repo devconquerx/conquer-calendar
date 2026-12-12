@@ -429,12 +429,15 @@ class ReservarView(View):
 
         from .auditoria_conversion import registrar_conversion
         from .autosetter import confirmar_por_whatsapp
+        from calendario.bookings.conversions.services.utils import build_schedule_ctx
+        from calendario.leads.services.utils import get_conversion_value
         if not reserva.es_reagendamiento and not reserva.reutilizada and event_type.crm_destino == 'schedule':
             registrar_conversion(request, reserva.event_id, funnel.escuela, 'Schedule', reserva.marketing_permitido)
         return JsonResponse({
             'ok': True,
             'confirmacion_token': str(reserva.confirmacion_token),
             'schedule_event_id': reserva.event_id,
+            'schedule_value': get_conversion_value(build_schedule_ctx(reserva, para_meta=True).region, 'schedule'),
             'emitir_schedule': not reserva.es_reagendamiento,
             # Closer sin setter en LATAM: la confirmación pide confirmar por WhatsApp
             'confirmar_whatsapp': confirmar_por_whatsapp(funnel, reserva),
