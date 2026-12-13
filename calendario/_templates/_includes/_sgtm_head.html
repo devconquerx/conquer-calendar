@@ -39,10 +39,15 @@
   var domain = '{{ gtm.loader_domain }}', path = '{{ gtm.loader_path }}', st = '{{ gtm.st }}';
   var evs = ['pointerdown', 'keydown', 'touchstart', 'scroll', 'mousemove'];
   var loaded = false;
+  if (w.cqxMarketingPermitido && w.cqxIPv6) w.cqxIPv6(10000);
   function cleanup() { evs.forEach(function (e) { w.removeEventListener(e, load); }); }
-  function load() {
+  async function load() {
     if (loaded || !w.cqxMarketingPermitido) return;
     loaded = true;
+    if (w.cqxIPv6PageView) await Promise.race([
+      w.cqxIPv6PageView(), new Promise(function (resolve) { setTimeout(resolve, 300); })
+    ]);
+    if (!w.cqxMarketingPermitido) return;
     w[l].push({ 'gtm.start': new Date().getTime(), event: 'gtm.js' });
     cleanup();
     var f = d.getElementsByTagName(s)[0], j = d.createElement(s), dl = l != 'dataLayer' ? '&l=' + l : '';

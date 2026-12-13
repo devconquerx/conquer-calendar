@@ -1,9 +1,6 @@
 """La IP que va a Meta y a TikTok prefiere la IPv6 del navegador.
 
-El servidor solo ve la IPv4 del cliente; la IPv6 la resuelve el navegador
-(api64.ipify) y llega en `Lead.ipv6_address`. Cuando el envío pasó del CRM al
-calendario se dejó de usar y Meta empezó a marcar el 64 % de los Lead con
-«IP compartida». Estos tests fijan que se manda la IPv6 si existe y la IPv4 si no.
+La reserva captura la IP del evento aunque el registro sea anterior o no exista.
 """
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
@@ -76,6 +73,16 @@ class IpEnLosEnviosTests(TestCase):
              patch.object(sched_meta.requests, 'post', return_value=_resp()) as post:
             sched_meta.push_schedule(reserva)
         self.assertEqual(self._user_data_meta(post)['client_ip_address'], IPV6)
+
+    def test_schedule_usa_la_conexion_actual_incluso_sin_lead(self):
+        for lead in (None, _lead()):
+            reserva = SimpleNamespace(pk=1, meta_directo=None, es_reagendamiento=False,
+                                      marketing_permitido=False, visitor_ip=IPV6)
+            with patch.object(sched_meta, 'build_schedule_ctx', return_value=_ctx(lead)), \
+                 patch.object(sched_meta, 'ConversionLog'), \
+                 patch.object(sched_meta.requests, 'post', return_value=_resp()) as post:
+                sched_meta.push_schedule(reserva)
+            self.assertEqual(self._user_data_meta(post)['client_ip_address'], IPV6)
 
     def test_schedule_tiktok_manda_la_ipv6(self):
         lead = _lead(ipv6_address=IPV6)

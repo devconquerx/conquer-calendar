@@ -44,9 +44,7 @@ def push_lead(lead):
         user_data['fbp'] = lead._fbp
     if lead.marketing_permitido is not False and lead._fbc:
         user_data['fbc'] = lead._fbc
-    # La IPv6 la resuelve el navegador (api64.ipify) porque el servidor solo
-    # ve IPv4; si existe va primero, como hacía el CRM: la IPv4 móvil la
-    # comparten muchos usuarios y Meta la marca como «IP compartida».
+    # La petición original puede ser IPv4 aunque la sonda haya obtenido IPv6.
     ip = lead.ipv6_address or lead.ip_address
     if ip:
         user_data['client_ip_address'] = ip

@@ -334,6 +334,8 @@ class ReservarView(View):
         if not schedule_event_id:
             schedule_event_id = str(uuid.uuid4())
         tracking_reserva = dict(prellamada.tracking or {})
+        from calendario.leads.visitor_ip import event_ip
+        tracking_reserva['visitor_ip'] = event_ip(request, body) or None
         from .consentimiento import permite_marketing
         tracking_reserva['marketing_permitido'] = permite_marketing(request)
         tracking_reserva['event_id'] = schedule_event_id

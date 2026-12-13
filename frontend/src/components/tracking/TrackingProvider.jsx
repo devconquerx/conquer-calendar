@@ -19,23 +19,8 @@ export default function TrackingProvider({ children }) {
   // Consultar la decisión al enviar; ni leer al montar ni conservar valores
   // en memoria después de que se retire el permiso de cookies.
   const leerPixelCookies = getPixelCookies
-  // IPv6 del visitante. Django solo ve la IPv4 que le pasa Cloudflare, así que
-  // hay que preguntarla desde el cliente igual que hacía conquerx-funnels-new
-  // (`api64.ipify.org`, quedándose con la respuesta solo si trae ':', porque el
-  // servicio devuelve la IPv4 cuando no hay IPv6). Es un dato de matching para
-  // las CAPI de Meta y TikTok. Fire-and-forget: si falla o tarda, el formulario
-  // se envía igual y el campo va vacío, como hasta ahora.
-  const [ipv6, setIpv6] = useState('')
-
   useEffect(() => {
-    let cancelado = false
-    fetch('https://api64.ipify.org?format=json')
-      .then((r) => r.json())
-      .then((d) => {
-        if (!cancelado && d?.ip && d.ip.includes(':')) setIpv6(d.ip)
-      })
-      .catch(() => {})
-    return () => { cancelado = true }
+    window.cqxIPv6?.(15000)
   }, [])
 
   useEffect(() => {
@@ -57,9 +42,8 @@ export default function TrackingProvider({ children }) {
         utmParams,
         clickIds,
         pixelCookies: leerPixelCookies(),
-        ipv6,
       }),
-    [eventId, journeyId, prellamadaUuid, utmParams, clickIds, leerPixelCookies, ipv6]
+    [eventId, journeyId, prellamadaUuid, utmParams, clickIds, leerPixelCookies]
   )
 
   const value = useMemo(

@@ -597,6 +597,7 @@ class TeamBookingFormView(View):
         tz_visitante = _tz_visitante(request, tz_ref)
         nombre_final, email_final = _identidad(form, invitado)
         permite_cookies = consentimiento.permite_marketing(request)
+        from calendario.leads.visitor_ip import event_ip
         meta_directo = None
         if permite_cookies and event_type.crm_destino == 'schedule' and event_type.confirmacion_tipo == 'default':
             meta_directo = 'pendiente'
@@ -612,6 +613,7 @@ class TeamBookingFormView(View):
                 tracking={
                     'url': form.cleaned_data.get('url', ''),
                     'marketing_permitido': permite_cookies,
+                    'visitor_ip': event_ip(request, request.POST) or None,
                     'setter': form.cleaned_data.get('setter', ''),
                     # El enlace directo no pasa por el funnel. Schedule necesita
                     # su propio ID incluso cuando el invitado ya tiene un Lead.

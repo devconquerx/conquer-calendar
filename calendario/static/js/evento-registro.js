@@ -143,7 +143,8 @@
     return p.toString();
   }
 
-  form.addEventListener('submit', function (ev) {
+  if (window.cqxIPv6) window.cqxIPv6(15000);
+  form.addEventListener('submit', async function (ev) {
     ev.preventDefault();
     if (enviado) return;
 
@@ -183,6 +184,8 @@
     if (boton) boton.disabled = true;
     decir('Enviando…');
 
+    var ipv6 = window.cqxIPv6Evento && await window.cqxIPv6Evento();
+    if (ipv6) cuerpo.ipv6_address = ipv6;
     fetch('/f/api/lead/', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },

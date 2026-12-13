@@ -280,10 +280,12 @@ export default function LandingForm({ program, region, formConfig, school, theme
 
     const eventId = await leadEventId(visitId, school?.slug, trimmedEmail)
     setEventId(eventId)
+    const ipv6 = await window.cqxIPv6Evento?.()
     const trackingPayload = buildFullPayload()
 
     const body = {
       ...trackingPayload,
+      ...(ipv6 ? { ipv6_address: ipv6 } : {}),
       event_id: eventId,
       name: trimmedName,
       email: trimmedEmail,

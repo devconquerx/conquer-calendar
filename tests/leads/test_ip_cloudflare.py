@@ -3,9 +3,15 @@ dominio de marca (Cloudflare); si no, de X-Forwarded-For / REMOTE_ADDR."""
 from django.test import RequestFactory, SimpleTestCase
 
 from calendario.leads.views import _get_client_ip
+from calendario.leads.visitor_ip import event_ip
 
 
 class IpDelVisitanteTests(SimpleTestCase):
+    def test_sonda_ipv6_o_ip_de_la_peticion(self):
+        r = RequestFactory().post('/', HTTP_CF_CONNECTING_IP='181.46.39.216')
+        self.assertEqual(event_ip(r, {'ipv6_address': '2800:810::1'}), '2800:810::1')
+        for invalid in ('::ffff:181.46.39.216', '127.0.0.1', 'fc00::1', '8.8.8.8', 'x', None, []):
+            self.assertEqual(event_ip(r, {'ipv6_address': invalid}), '181.46.39.216')
 
     def test_prefiere_la_ip_que_da_cloudflare(self):
         r = RequestFactory().post('/f/api/lead/', HTTP_CF_CONNECTING_IP='2800:810:4e6:1234::1',

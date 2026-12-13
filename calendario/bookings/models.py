@@ -191,6 +191,7 @@ class Reserva(models.Model):
     # hasta la confirmación del navegador y después el código de escuela de Meta.
     meta_directo = models.CharField(max_length=12, null=True, blank=True)
     marketing_permitido = models.BooleanField(null=True)
+    visitor_ip = models.GenericIPAddressField(null=True, editable=False)
     # Setter que generó el link directo de preagendamiento (pre_email del User
     # en el CRM, p.ej. "juan.perez"). Viaja como query param `setter` en la URL
     # de /agenda/.../ (lo genera el CRM, equivalente al utm_term=pre_email que

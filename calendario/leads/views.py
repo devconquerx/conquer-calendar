@@ -10,6 +10,7 @@ from django.views.decorators.http import require_POST
 from django.utils import timezone
 
 from .models import Lead
+from .visitor_ip import public_ip, request_ip as _get_client_ip
 
 logger = logging.getLogger(__name__)
 
@@ -30,8 +31,6 @@ DIRECT_FIELDS = [
     '_fbp', '_fbc', '_ttp', '_ga', '_gid',
     # Tracking
     'event_id', 'journey_id', 'user_agent',
-    # IPv6 resuelta en cliente: el servidor solo ve la IPv4 de Cloudflare.
-    'ipv6_address',
     # Other
     'page_url', 'funnel', 'school', 'product', 'conditions',
 ]
@@ -67,19 +66,6 @@ def _truncate_fields(fields):
     for key, value in fields.items():
         if isinstance(value, str) and key in _FIELD_MAX_LENGTHS:
             fields[key] = value[:_FIELD_MAX_LENGTHS[key]]
-
-
-def _get_client_ip(request):
-    # Por un dominio de marca el request llega vía Cloudflare, que da la IP del
-    # visitante (IPv6 si la usa) en CF-Connecting-IP. Directo a
-    # calendar.conquerx.com no hay Cloudflare y vale X-Forwarded-For / REMOTE_ADDR.
-    cf = (request.META.get('HTTP_CF_CONNECTING_IP') or '').strip()
-    if cf:
-        return cf
-    forwarded = request.META.get('HTTP_X_FORWARDED_FOR')
-    if forwarded:
-        return forwarded.split(',')[0].strip()
-    return request.META.get('REMOTE_ADDR', '')
 
 
 @csrf_exempt
@@ -155,7 +141,8 @@ def register_lead(request):
     if not fields['marketing_permitido']:
         for campo in ('_fbp', '_fbc', '_ttp', '_ga', '_gid'):
             fields.pop(campo, None)
-    fields['ip_address'] = _get_client_ip(request)
+    fields['ip_address'] = _get_client_ip(request) or None
+    fields['ipv6_address'] = public_ip(data.get('ipv6_address'), ipv6_only=True) or None
     fields['date_submitted'] = timezone.now()
 
     lead = Lead.objects.create(**fields)

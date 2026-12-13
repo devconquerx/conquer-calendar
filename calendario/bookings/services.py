@@ -1165,6 +1165,7 @@ def crear_reserva(event_type, inicio_utc, nombre_invitado, email_invitado,
             alumno_lms_uid=alumno_lms_uid or '',
             es_reagendamiento=es_reagendamiento,
             meta_directo=meta_directo,
+            visitor_ip=tracking.get('visitor_ip') if isinstance(tracking, dict) else None,
             marketing_permitido=tracking.get('marketing_permitido') if isinstance(tracking, dict) else None,
             **_tracking_kwargs(tracking),
         ))

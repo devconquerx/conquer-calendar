@@ -676,6 +676,7 @@ body {
           <input type="hidden" id="inicio_utc" name="inicio_utc" value="{{ inicio_utc_str|default:'' }}">
           <input type="hidden" name="tz" value="{{ tz_visitante }}">
           <input type="hidden" id="bk-url" name="url" value="">
+          {% if consentimiento_directo %}<input type="hidden" name="ipv6_address" id="bk-ipv6">{% endif %}
           <input type="hidden" name="setter" value="{{ setter|default:'' }}">
 
           <button type="button" class="bk-back" onclick="goBack()">
@@ -756,6 +757,15 @@ body {
   var bkForm = document.getElementById('bk-form');
   var bkUrl  = document.getElementById('bk-url');
   if (bkForm && bkUrl) {
+    var ipField = document.getElementById('bk-ipv6');
+    if (ipField && window.cqxIPv6) {
+      function refresh() {
+        window.cqxIPv6(10000).then(function (ip) { ipField.value = ip; });
+      }
+      bkForm.addEventListener('focusin', refresh);
+      bkForm.addEventListener('pointerdown', refresh);
+      refresh();
+    }
     bkForm.addEventListener('submit', function () {
       bkUrl.value = window.location.href;
     });

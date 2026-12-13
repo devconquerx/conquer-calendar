@@ -35,9 +35,7 @@ def push_lead(lead):
         ph = hash_phone(lead.lead_phone, lead.lead_phone_prefix)
         if ph:
             user_data['phone'] = ph
-    # La IPv6 la resuelve el navegador (api64.ipify) porque el servidor solo
-    # ve IPv4; si existe va primero, como hacía el CRM: la IPv4 móvil la
-    # comparten muchos usuarios y Meta la marca como «IP compartida».
+    # La petición original puede ser IPv4 aunque la sonda haya obtenido IPv6.
     ip = lead.ipv6_address or lead.ip_address
     if ip:
         user_data['ip'] = ip

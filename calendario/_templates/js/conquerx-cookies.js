@@ -48,6 +48,10 @@
     origen: 'bundle',
   };
 
+{% if gtm.id %}
+{% include "_includes/_visitor_ipv6.js" %}
+  if (w.cqxMarketingPermitido && w.cqxIPv6) w.cqxIPv6(10000);
+{% endif %}
 {% if pixel_sin_cookies %}
 {{ pixel_sin_cookies|safe }}
   w.cqxPageViewTikTokSinCookies('{{ gtm.tiktok_pixel|escapejs }}', '{{ gtm.escuela|escapejs }}');
@@ -99,6 +103,14 @@
               return;
             }
             contenedorCargado = true;
+            if (w.cqxIPv6PageView) {
+              Promise.race([w.cqxIPv6PageView(), new Promise(function (resolve) {
+                setTimeout(resolve, 300);
+              })]).then(function () {
+                if (w.cqxMarketingPermitido) desc.set.call(el, valor);
+              });
+              return;
+            }
           }
 {% endif %}
           desc.set.call(el, valor);

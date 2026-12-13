@@ -79,7 +79,9 @@ export default function BookingDetails({ slot, prefill, eventoInfo, prellamadaTo
     setLoading(true)
     setError('')
     try {
+      const ipv6 = await window.cqxIPv6Evento?.()
       const result = await postReservar(funnelSlug, {
+        ...(ipv6 ? { ipv6_address: ipv6 } : {}),
         prellamada_token: prellamadaToken,
         inicio_utc: slot.utc,
         tz: slot.tz,
