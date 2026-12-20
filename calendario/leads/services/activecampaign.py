@@ -3,7 +3,6 @@ import logging
 import requests
 from django.conf import settings
 
-from calendario.core.resiliencia import nivel_de_fallo
 
 from .utils import get_school_code, get_region_from_lead
 
@@ -175,8 +174,7 @@ def _resolve_tag_id(client, tag_value):
     return tag_id or None
 
 
-# Se mandan TODAS las escuelas: cuáles atiende el puente lo decide Relay en su .env (sin tocar ni reiniciar calendar).
-# Una escuela no activada en Relay responde 404 y aquí se escribe en AC como siempre (plan B).
+# Las escuelas habilitadas se mandan solo al puente de Relay.
 ESCUELAS_PUENTE = {'cb', 'cf', 'cl', 'cg'}
 
 
@@ -184,22 +182,20 @@ def _escuelas_puente_lead():
     return ESCUELAS_PUENTE
 
 
-def _post_relay(ruta, datos, ref):
-    """POST al puente de Relay. True solo con un 200; si no, loguea y devuelve False (el llamador hace el plan B)."""
+def enviar_relay(ruta, datos, clave_evento):
+    """Envía a Relay. Un fallo llega a Celery para que reintente el mismo evento."""
     url = (getattr(settings, 'RELAY_API_URL', '') or '').rstrip('/')
     clave = getattr(settings, 'RELAY_API_KEY', '') or ''
     if not url or not clave:
-        return False
-    try:
-        r = requests.post(f'{url}/api/v1/puente-ac/{ruta}', json=datos, timeout=RELAY_PUENTE_TIMEOUT,
-                          headers={'Authorization': f'Bearer {clave}', 'Accept': 'application/json'})
-    except requests.RequestException as e:
-        logger.warning('[Relay] %s: puente %s no disponible (%s): plan B (AC directo)', ref, ruta, type(e).__name__)
-        return False
+        raise RuntimeError('Relay no está configurado')
+    r = requests.post(
+        f'{url}/api/v1/puente-ac/{ruta}', json=datos, timeout=RELAY_PUENTE_TIMEOUT,
+        headers={'Authorization': f'Bearer {clave}', 'Accept': 'application/json',
+                 'Idempotency-Key': clave_evento},
+    )
     if r.status_code != 200:
-        logger.warning('[Relay] %s: puente %s respondió %s: plan B (AC directo)', ref, ruta, r.status_code)
-        return False
-    return True
+        raise requests.HTTPError(f'Relay respondió {r.status_code} para {ruta}', response=r)
+    return r
 
 
 def _escuela_relay(school_code):
@@ -222,7 +218,7 @@ def _funnel_key(lead, school_code):
 
 
 def push_relay_lead(lead, school_code=None):
-    """Manda el registro del lead al puente de Relay. True si lo aceptó (200): entonces Relay escribe en AC."""
+    """Manda el registro a Relay; devuelve False si no aplica."""
     school_code = school_code if school_code is not None else get_school_code(lead)
     escuela = _escuela_relay(school_code)
     if not lead.email or not escuela or escuela not in _escuelas_puente_lead():
@@ -234,147 +230,28 @@ def push_relay_lead(lead, school_code=None):
              'telefono': f"{lead.lead_phone_prefix or ''}{lead.lead_phone or ''}" if lead.lead_phone else '',
              'origen': 'calendar',
              **{k: str(getattr(lead, k, None)) for k in CUSTOM_FIELD_MAP if getattr(lead, k, None)}}
-    if not _post_relay('lead', datos, f'Lead {lead.pk}'):
-        return False
+    enviar_relay('lead', datos, f'calendar:lead:{lead.pk}')
     logger.info('[Relay] Lead %s: registro %s enviado al puente', lead.pk, datos['funnel'])
     return True
 
 
 def push_lead(lead):
-    """Sync lead to ActiveCampaign: create/update contact, set tags, add to list.
-
-    Para las escuelas de RELAY_PUENTE_ESCUELAS_LEAD va primero por el puente de Relay; si falla, sigue como siempre."""
-    if not lead.email:
+    """Registra el lead en Relay antes de marcarlo como procesado."""
+    if not push_relay_lead(lead):
         return
-
-    school_code = get_school_code(lead)
-
-    if push_relay_lead(lead, school_code):
-        lead.tags.add('relay_puente_lead_done')
-        try:
-            lead.is_form_vsl_processed = True
-            lead.save(update_fields=['is_form_vsl_processed'])
-        except Exception as save_err:
-            logger.error(f'[ActiveCampaign] Lead {lead.pk} failed to save is_form_vsl_processed: {save_err}')
-        return
-
-    api_url = getattr(settings, 'ACTIVECAMPAIGN_API_URL', '')
-    api_key = getattr(settings, 'ACTIVECAMPAIGN_API_KEY', '')
-    if not api_url or not api_key:
-        logger.warning('[ActiveCampaign] API not configured')
-        return
-
-    funnel_key = _funnel_key(lead, school_code)
-
-    client = ActiveCampaignClient()
-
-    try:
-        field_values = {}
-        for lead_field, ac_field_id in CUSTOM_FIELD_MAP.items():
-            val = getattr(lead, lead_field, None)
-            if val:
-                field_values[ac_field_id] = str(val)
-
-        first_name = lead.full_name.split()[0] if lead.full_name else None
-
-        contact = client.create_or_update_contact(lead.email, first_name, field_values)
-        if not contact:
-            logger.warning(f'[ActiveCampaign] Lead {lead.pk}: failed to create/update contact')
-            return
-
-        contact_id = contact.get('id')
-        if not contact_id:
-            return
-
-        if funnel_key and funnel_key in FUNNEL_TAG_MAP:
-            target_tag_id = _resolve_tag_id(client, FUNNEL_TAG_MAP[funnel_key])
-            if target_tag_id:
-                tags_to_clear = ALL_SCHOOL_TAG_IDS | {str(target_tag_id)}
-                existing_tags = client.get_contact_tags(contact_id)
-                for ct in existing_tags:
-                    if str(ct.get('tag')) in tags_to_clear:
-                        client.remove_tag(ct.get('id'))
-
-                client.add_tag(contact_id, target_tag_id)
-            else:
-                logger.warning(
-                    f'[ActiveCampaign] Lead {lead.pk}: no se pudo resolver el tag '
-                    f'para funnel "{funnel_key}" (valor={FUNNEL_TAG_MAP[funnel_key]!r})'
-                )
-
-        list_id = SCHOOL_LIST_MAP.get(school_code)
-        if list_id:
-            client.add_to_list(contact_id, list_id, status=1)
-
-        logger.info(f'[ActiveCampaign] Lead {lead.pk} synced, contact_id={contact_id}')
-
-    except Exception as e:
-        logger.log(nivel_de_fallo(e), '[ActiveCampaign] Lead %s error: %s', lead.pk, e)
-        raise
-    finally:
-        try:
-            lead.is_form_vsl_processed = True
-            lead.save(update_fields=['is_form_vsl_processed'])
-        except Exception as save_err:
-            logger.error(f'[ActiveCampaign] Lead {lead.pk} failed to save is_form_vsl_processed: {save_err}')
+    lead.tags.add('relay_puente_lead_done')
+    lead.is_form_vsl_processed = True
+    lead.save(update_fields=['is_form_vsl_processed'])
 
 
-def push_vsl_percent(lead, percent, region=None):
-    """Escribe el % de VSL visto en el campo marca+región del contacto de AC.
-
-    Reemplaza al video-progress-tracker.php: mismo destino (esta misma cuenta de
-    ActiveCampaign), mismos campos y misma cadencia — cada 10%, no solo los
-    hitos 25/50/75/100 que se reenvían al CRM.
-
-    `region` es la que reporta el navegador; si no llega, se deduce del lead.
-    Si la combinación marca+región no tiene campo, no-op: igual de inocuo que
-    el `return` temprano que hacía el JS legacy cuando no había mapeo.
-
-    Para las escuelas de RELAY_PUENTE_ESCUELAS_LEAD va primero por el puente de Relay; si falla, sigue como siempre.
-    """
+def push_vsl_percent(lead, percent, region=None, evento_id=None):
+    """Registra el porcentaje visto en Relay."""
     if not lead.email or not percent:
         return
-
-    if push_relay_vsl(lead, percent, region):
-        return
-
-    api_url = getattr(settings, 'ACTIVECAMPAIGN_API_URL', '')
-    api_key = getattr(settings, 'ACTIVECAMPAIGN_API_KEY', '')
-    if not api_url or not api_key:
-        logger.warning('[ActiveCampaign] API not configured')
-        return
-
-    school_code = get_school_code(lead)
-    if school_code == 'fi':
-        school_code = 'cf'
-
-    region_key = (region or '').lower().strip()
-    if not region_key:
-        region_key = (get_region_from_lead(lead) or '').lower()
-    if region_key == 'usa':
-        region_key = 'us'
-
-    field_id = VSL_PERCENT_FIELD_MAP.get((school_code, region_key))
-    if not field_id:
-        logger.info(
-            '[ActiveCampaign] Lead %s: sin campo VSL para marca=%s region=%s, se omite',
-            lead.pk, school_code, region_key,
-        )
-        return
-
-    client = ActiveCampaignClient()
-    contact = client.create_or_update_contact(lead.email, field_values={field_id: str(percent)})
-    if not contact:
-        logger.warning('[ActiveCampaign] Lead %s: fallo al escribir el %% de VSL', lead.pk)
-        return
-
-    logger.info(
-        '[ActiveCampaign] Lead %s: vsl %s%% -> campo %s (%s-%s)',
-        lead.pk, percent, field_id, school_code, region_key,
-    )
+    push_relay_vsl(lead, percent, region, evento_id)
 
 
-def push_relay_vsl(lead, percent, region=None):
+def push_relay_vsl(lead, percent, region=None, evento_id=None):
     """Manda el % de VSL al puente de Relay (misma escuela y región que push_vsl_percent). True si lo aceptó (200)."""
     escuela = _escuela_relay(get_school_code(lead))
     if not escuela or escuela not in _escuelas_puente_lead():
@@ -395,7 +272,7 @@ def push_relay_vsl(lead, percent, region=None):
                 'referencia': f'calendar-lead:{lead.pk}', 'fecha': lead.created.isoformat() if lead.created else ''}
     datos = {'email': lead.email, 'escuela': escuela, 'region': region_key, 'porcentaje': porcentaje, 'origen': 'calendar',
              'registro': registro}
-    if not _post_relay('vsl', datos, f'Lead {lead.pk}'):
-        return False
+    clave = evento_id or f'{lead.pk}:{region_key}:{porcentaje}'
+    enviar_relay('vsl', datos, f'calendar:vsl:{clave}')
     logger.info('[Relay] Lead %s: vsl %s%% (%s-%s) enviado al puente', lead.pk, percent, escuela, region_key)
     return True

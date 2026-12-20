@@ -1,10 +1,4 @@
-"""
-Registro de lead y % de VSL por el puente de Relay (migración desde ActiveCampaign).
-
-Calendar manda (todas las escuelas: cuáles atiende lo decide Relay; las demás responden 404) el lead y el % de VSL a Relay y Relay escribe en AC.
-Si Relay falla, tarda o no responde 200, calendar escribe en AC directamente como siempre (plan B). Sin la variable,
-nada cambia.
-"""
+"""Registro de lead y progreso de VSL en Relay, sin fallback a ActiveCampaign."""
 from unittest.mock import MagicMock, patch
 
 import requests
@@ -53,8 +47,9 @@ class PuenteRelayLeadTest(TestCase):
         p = self.registrar()
         p.assert_called_once()
         self.assertEqual(p.call_args.args[0], 'https://relay.test/api/v1/puente-ac/lead')
-        self.assertEqual(p.call_args.kwargs['timeout'], 2)
+        self.assertEqual(p.call_args.kwargs['timeout'], 10)
         self.assertEqual(p.call_args.kwargs['headers']['Authorization'], 'Bearer rl_live_prueba')
+        self.assertEqual(p.call_args.kwargs['headers']['Idempotency-Key'], f'calendar:lead:{self.lead.pk}')
         enviado = dict(p.call_args.kwargs['json'])
         self.assertEqual((enviado.pop('referencia'), bool(enviado.pop('fecha'))), (f'calendar-lead:{self.lead.pk}', True))
         self.assertEqual(enviado, {
@@ -66,30 +61,35 @@ class PuenteRelayLeadTest(TestCase):
         self.assertTrue(self.lead.is_form_vsl_processed)
         self.assertIn('relay_puente_lead_done', self.lead.tags.names())
 
-    def test_lead_plan_b_si_relay_falla(self):
+    def test_lead_se_reintenta_si_relay_falla(self):
         for post in (MagicMock(side_effect=requests.Timeout()), MagicMock(side_effect=requests.ConnectionError()),
                      MagicMock(return_value=respuesta(500)), MagicMock(return_value=respuesta(404))):
             with self.subTest(post=post):
                 self.ac.reset_mock()
                 self.ac.create_or_update_contact.return_value = {'id': '77'}
                 self.ac.get_contact_tags.return_value = []
-                self.registrar(post=post)
-                self.ac.create_or_update_contact.assert_called_once()
-                self.ac.add_tag.assert_called_once_with('77', '502')
-                self.ac.add_to_list.assert_called_once_with('77', '19', status=1)
+                with self.assertRaises(requests.RequestException):
+                    self.registrar(post=post)
+                self.ac.create_or_update_contact.assert_not_called()
+                self.lead.refresh_from_db()
+                self.assertFalse(self.lead.is_form_vsl_processed)
 
-    def test_lead_escuela_no_activada_en_relay_va_a_ac(self):
+    def test_lead_escuela_no_activada_en_relay_no_va_a_ac(self):
         self.escuela = 'cl'
         self.lead.funnel = 'cl-eu'
-        p = self.registrar(post=MagicMock(return_value=respuesta(404)))
+        p = MagicMock(return_value=respuesta(404))
+        with self.assertRaises(requests.HTTPError):
+            self.registrar(post=p)
         self.assertEqual(p.call_args.kwargs['json']['escuela'], 'cl')
-        self.ac.add_tag.assert_called_once_with('77', '466')
+        self.ac.add_tag.assert_not_called()
 
     @override_settings(RELAY_API_KEY='')
     def test_sin_relay_configurado_no_llama_a_relay(self):
-        p = self.registrar()
+        p = MagicMock()
+        with self.assertRaises(RuntimeError):
+            self.registrar(post=p)
         p.assert_not_called()
-        self.ac.create_or_update_contact.assert_called_once()
+        self.ac.create_or_update_contact.assert_not_called()
 
     def test_vsl_por_el_puente(self):
         p = self.vsl(percent=30, region='usa')
@@ -107,9 +107,10 @@ class PuenteRelayLeadTest(TestCase):
         self.assertTrue(p.call_args.kwargs['json']['registro']['en_ac'])
         self.ac.create_or_update_contact.assert_not_called()
 
-    def test_vsl_plan_b(self):
-        self.vsl(percent=30, region='eu', post=MagicMock(side_effect=requests.Timeout()))
-        self.ac.create_or_update_contact.assert_called_once_with('lead@ejemplo.com', field_values={'81': '30'})
+    def test_vsl_fallido_se_reintenta(self):
+        with self.assertRaises(requests.Timeout):
+            self.vsl(percent=30, region='eu', post=MagicMock(side_effect=requests.Timeout()))
+        self.ac.create_or_update_contact.assert_not_called()
 
     def test_vsl_region_del_lead_si_no_llega(self):
         p = self.vsl(percent=50, region=None)

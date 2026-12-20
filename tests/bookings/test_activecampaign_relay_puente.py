@@ -1,9 +1,4 @@
-"""
-Agendas por el puente de Relay (migración desde ActiveCampaign).
-
-Calendar manda (todas las escuelas: cuáles atiende lo decide Relay; las demás responden 404) la agenda a Relay y Relay escribe en AC. Si Relay falla,
-tarda o no responde 200, calendar etiqueta AC directamente como siempre (plan B). Sin la variable, nada cambia.
-"""
+"""Agendas por Relay: si falla, la tarea puede reintentarlo con la misma clave."""
 from datetime import timedelta
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
@@ -41,12 +36,12 @@ class PuenteRelayTest(TestCase):
             nombre_invitado='Lucía Pérez', email_invitado='lead@ejemplo.com')
         self.ac = MagicMock()
         self.ac.create_or_update_contact.return_value = {'id': '77'}
-        patch.object(activecampaign, 'ActiveCampaignClient', return_value=self.ac).start()
+        patch('calendario.leads.services.activecampaign.ActiveCampaignClient', return_value=self.ac).start()
         self.addCleanup(patch.stopall)
 
     def agendar(self, escuela='cb', post=None):
         with patch.object(activecampaign, 'build_schedule_ctx', return_value=ctx(escuela)), \
-                patch.object(activecampaign.requests, 'post', post or MagicMock(return_value=respuesta())) as p:
+                patch.object(requests, 'post', post or MagicMock(return_value=respuesta())) as p:
             activecampaign.push_schedule(self.reserva)
         return p
 
@@ -55,8 +50,9 @@ class PuenteRelayTest(TestCase):
         p.assert_called_once()
         url = p.call_args.args[0]
         self.assertEqual(url, 'https://relay.test/api/v1/puente-ac/agenda')
-        self.assertEqual(p.call_args.kwargs['timeout'], 2)
+        self.assertEqual(p.call_args.kwargs['timeout'], 10)
         self.assertEqual(p.call_args.kwargs['headers']['Authorization'], 'Bearer rl_live_prueba')
+        self.assertEqual(p.call_args.kwargs['headers']['Idempotency-Key'], f'calendar:agenda:{self.reserva.pk}')
         self.assertEqual(p.call_args.kwargs['json'], {
             'email': 'lead@ejemplo.com', 'nombre_completo': 'Lucía Pérez', 'escuela': 'cb',
             'telefono': '+34600111222', 'origen': 'calendar', 'reiniciar': False})
@@ -68,26 +64,32 @@ class PuenteRelayTest(TestCase):
         self.agendar(post=MagicMock(return_value=respuesta(cuerpo={'relay': False})))
         self.ac.add_tag.assert_not_called()
 
-    def test_escuela_no_activada_en_relay_va_a_ac_como_siempre(self):
-        p = self.agendar(escuela='cl', post=MagicMock(return_value=respuesta(404)))
+    def test_escuela_no_activada_en_relay_no_se_marca_como_entregada(self):
+        p = MagicMock(return_value=respuesta(404))
+        with self.assertRaises(requests.HTTPError):
+            self.agendar(escuela='cl', post=p)
         self.assertEqual(p.call_args.kwargs['json']['escuela'], 'cl')
-        self.ac.add_tag.assert_called_once_with('77', '477')
+        self.ac.add_tag.assert_not_called()
+        self.assertNotIn('sch_relay_puente_done', self.reserva.tags.names())
 
-    def test_plan_b_si_relay_falla(self):
+    def test_fallo_llega_al_reintento_sin_llamar_ac(self):
         for post in (MagicMock(side_effect=requests.Timeout()), MagicMock(side_effect=requests.ConnectionError()),
                      MagicMock(return_value=respuesta(500)), MagicMock(return_value=respuesta(401)),
                      MagicMock(return_value=respuesta(404))):
             with self.subTest(post=post):
                 self.ac.reset_mock()
-                self.agendar(post=post)
-                self.ac.create_or_update_contact.assert_called_once_with('lead@ejemplo.com', 'Lucía')
-                self.ac.add_tag.assert_called_once_with('77', '460')
+                with self.assertRaises(requests.RequestException):
+                    self.agendar(post=post)
+                self.ac.create_or_update_contact.assert_not_called()
+                self.assertNotIn('sch_relay_puente_done', self.reserva.tags.names())
 
     @override_settings(RELAY_API_KEY='')
-    def test_relay_sin_configurar_va_a_ac(self):
-        p = self.agendar()
+    def test_relay_sin_configurar_no_va_a_ac(self):
+        p = MagicMock()
+        with self.assertRaises(RuntimeError):
+            self.agendar(post=p)
         p.assert_not_called()
-        self.ac.add_tag.assert_called_once_with('77', '460')
+        self.ac.add_tag.assert_not_called()
 
     @override_settings(RELAY_PUENTE_ESCUELAS='cb,cf')
     def test_fi_se_normaliza_a_cf(self):
@@ -109,7 +111,7 @@ class RegistroEnLaAgendaTest(PuenteRelayTest):
         c.lead = lead
         with patch.object(activecampaign, 'build_schedule_ctx', return_value=c), \
                 patch('calendario.leads.services.activecampaign.get_school_code', return_value='cb'), \
-                patch.object(activecampaign.requests, 'post', MagicMock(return_value=respuesta())) as p:
+                patch.object(requests, 'post', MagicMock(return_value=respuesta())) as p:
             activecampaign.push_schedule(self.reserva)
         registro = dict(p.call_args.kwargs['json']['registro'])
         self.assertEqual((registro.pop('referencia'), bool(registro.pop('fecha'))), (f'calendar-lead:{lead.pk}', True))

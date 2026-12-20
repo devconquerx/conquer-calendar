@@ -116,7 +116,7 @@ def process_vsl_activecampaign(self, lead_id, percent, region=None):
     from calendario.leads.services import activecampaign
 
     lead = Lead.objects.get(pk=lead_id)
-    activecampaign.push_vsl_percent(lead, percent, region)
+    activecampaign.push_vsl_percent(lead, percent, region, evento_id=self.request.id)
 
 
 @shared_task(**RETRY_POLICY)
