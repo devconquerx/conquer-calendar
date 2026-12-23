@@ -26,6 +26,9 @@ APPS_DIR = ROOT_DIR.path("calendario")
 SECRET_KEY = env.str('CALENDARIO_DJANGO_SECRET_KEY', default='dev-insecure-please-change')
 DEBUG = env.bool('CALENDARIO_DJANGO_DEBUG', default=True)
 
+# Integraciones de reservas para eventos públicos: deshabilitadas sin clave.
+BOOKING_API_KEY = env.str('BOOKING_API_KEY', default='')
+
 TIME_ZONE = "Europe/Madrid"
 LANGUAGE_CODE = 'es'
 USE_L10N = True
