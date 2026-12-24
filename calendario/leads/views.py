@@ -138,6 +138,8 @@ def register_lead(request):
     from calendario.funnels.consentimiento import permite_marketing
     from .services.utils import es_lead_de_lanzamiento, get_school_code
     fields['marketing_permitido'] = permite_marketing(request)
+    if data.get('alta_email') == 'reactivar-v1' and not data.get('original_email'):
+        fields['alta_email'] = 'reactivar-v1'
     if not fields['marketing_permitido']:
         for campo in ('_fbp', '_fbc', '_ttp', '_ga', '_gid'):
             fields.pop(campo, None)

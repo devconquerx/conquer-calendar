@@ -21,6 +21,15 @@ def _post(client, **extra):
 
 
 class RegisterLeadReintentoTest(TestCase):
+    def test_alta_explicita_independiente_de_cookies_y_reintentos(self):
+        pk = _post(self.client, alta_email='reactivar-v1').json()['id']
+        lead = Lead.objects.get(pk=pk)
+        self.assertFalse(lead.marketing_permitido)
+        self.assertEqual(lead.alta_email, 'reactivar-v1')
+        otro = _post(self.client, event_id='e-2', alta_email='true').json()['id']
+        _post(self.client, event_id='e-2', alta_email='reactivar-v1')
+        self.assertIsNone(Lead.objects.get(pk=otro).alta_email)
+
 
     def test_sin_aceptar_descarta_cookies_del_payload_pero_conserva_el_click(self):
         primero = _post(self.client, gclid='click-url', _fbp='fbp', _fbc='fbc', _ttp='ttp').json()
