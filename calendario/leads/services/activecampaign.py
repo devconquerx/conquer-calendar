@@ -230,8 +230,6 @@ def push_relay_lead(lead, school_code=None):
              'telefono': f"{lead.lead_phone_prefix or ''}{lead.lead_phone or ''}" if lead.lead_phone else '',
              'origen': 'calendar',
              **{k: str(getattr(lead, k, None)) for k in CUSTOM_FIELD_MAP if getattr(lead, k, None)}}
-    if lead.alta_email == 'reactivar-v1' and datos['funnel'] == lead.funnel:
-        datos['alta_email'] = lead.alta_email
     enviar_relay('lead', datos, f'calendar:lead:{lead.pk}')
     logger.info('[Relay] Lead %s: registro %s enviado al puente', lead.pk, datos['funnel'])
     return True

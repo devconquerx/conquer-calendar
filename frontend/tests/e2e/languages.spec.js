@@ -44,13 +44,13 @@ for (const r of REGIONES) {
     test(`Languages ${r.region.toUpperCase()} · el checkbox de WhatsApp sale en la rama ${r.conCheckbox}`, async ({ page }) => {
       await forzarVariante(page, r.telefono, r.conCheckbox)
       await page.goto(urlEtapa(base))
-      await expect(page.locator('input[type="checkbox"]:not([name="reactivar_email"])').first()).toBeVisible()
+      await expect(page.locator('input[type="checkbox"]').first()).toBeVisible()
     })
 
     test(`Languages ${r.region.toUpperCase()} · el control (${r.sinTelefono}) no pide el teléfono`, async ({ page }) => {
       await forzarVariante(page, r.telefono, r.sinTelefono)
       await page.goto(urlEtapa(base))
-      await expect(page.locator('input[type="checkbox"]:not([name="reactivar_email"])')).toHaveCount(0)
+      await expect(page.locator('input[type="checkbox"]')).toHaveCount(0)
       // El honeypot es un input[type=tel] escondido a -10000px dentro de un
       // contenedor aria-hidden; para Playwright «existe», así que se cuentan
       // solo los que están fuera de esa caja.

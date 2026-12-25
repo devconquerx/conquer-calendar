@@ -160,23 +160,10 @@ describe('formulario de la landing', () => {
 /* Los A/B de teléfono/WhatsApp llevan meses vivos en EU: estos tests fijan su
    comportamiento para que un cambio en el registro de experimentos no los
    altere sin que nos enteremos. */
-it('solo pide recuperar el email si la persona marca la casilla', async () => {
-  const { container } = montar()
-  const alta = screen.getByRole('checkbox', { name: /suscripción estaba inactiva/ })
-  expect(alta).not.toBeChecked()
-  fireEvent.click(alta)
-  expect((await enviar(container)).alta_email).toBe('reactivar-v1')
-})
-
-it('no infiere reactivación de la aceptación de políticas', async () => {
-  const { container } = montar()
-  expect((await enviar(container)).alta_email).toBeNull()
-})
-
 describe('A/B de teléfono/WhatsApp (EU)', () => {
   /* Se busca el checkbox real, no el texto: el aviso legal de Finance también
      menciona WhatsApp en las DOS variantes y haría ambigua la búsqueda. */
-  const hayCheckbox = (container) => !!container.querySelector('input[type="checkbox"]:not([name="reactivar_email"])')
+  const hayCheckbox = (container) => !!container.querySelector('input[type="checkbox"]')
 
   /* El honeypot es un input[type=tel] dentro de un contenedor aria-hidden
      colocado a -10000px, así que «pedir el teléfono» = tener un tel FUERA de

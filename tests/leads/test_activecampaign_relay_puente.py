@@ -43,11 +43,6 @@ class PuenteRelayLeadTest(TestCase):
             activecampaign.push_vsl_percent(self.lead, percent, region)
         return p
 
-    def test_alta_viaja_solo_con_el_registro_original(self):
-        self.lead.alta_email = 'reactivar-v1'
-        self.assertEqual(self.registrar().call_args.kwargs['json']['alta_email'], 'reactivar-v1')
-        self.assertNotIn('alta_email', self.vsl().call_args.kwargs['json']['registro'])
-
     def test_lead_escuela_activada_y_200_no_toca_ac(self):
         p = self.registrar()
         p.assert_called_once()

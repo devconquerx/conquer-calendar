@@ -74,8 +74,6 @@ class Lead(models.Model):
     # Tracking
     event_id = models.CharField(max_length=100, null=True, blank=True, help_text='Identificador único del evento')
     marketing_permitido = models.BooleanField(null=True)
-    # Versión de la casilla de reactivación de email, independiente de las cookies.
-    alta_email = models.CharField(max_length=32, null=True, editable=False)
     journey_id = models.CharField(max_length=100, null=True, blank=True, db_index=True, help_text='Identificador de trazabilidad del visitante')
     recaptcha_score = models.DecimalField(max_digits=3, decimal_places=2, null=True, blank=True, help_text='Score de reCAPTCHA v3 (0.0 a 1.0)')
     user_agent = models.TextField(null=True, blank=True, help_text='User-Agent del navegador del cliente')

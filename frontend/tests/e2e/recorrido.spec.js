@@ -108,12 +108,12 @@ test.describe('A/B de fondo blanco (landing)', () => {
     await forzarVariante(page, 'form_variant_cb_us_tel', '74')
     await page.goto(urlEtapa(base))
     await expect(fondo(page)).toHaveCSS('background-color', 'rgb(250, 250, 250)')
-    await expect(page.locator('input[type="checkbox"]:not([name="reactivar_email"])').first()).toBeVisible()
+    await expect(page.locator('input[type="checkbox"]').first()).toBeVisible()
 
     await forzarVariante(page, 'form_variant_cb_us_tel', '73')
     await page.goto(urlEtapa(base))
     await expect(fondo(page)).toHaveCSS('background-color', 'rgb(250, 250, 250)')
-    await expect(page.locator('input[type="checkbox"]:not([name="reactivar_email"])')).toHaveCount(0)
+    await expect(page.locator('input[type="checkbox"]')).toHaveCount(0)
     const pedidos = await page.evaluate(() => [...document.querySelectorAll('input[type="tel"]')]
       .filter((i) => !i.closest('[aria-hidden="true"]')).length)
     expect(pedidos).toBe(0)

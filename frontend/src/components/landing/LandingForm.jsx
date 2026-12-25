@@ -62,7 +62,6 @@ export default function LandingForm({ program, region, formConfig, school, theme
   const [errors, setErrors] = useState({})
   const [submitting, setSubmitting] = useState(false)
   const [wantsWhatsapp, setWantsWhatsapp] = useState(false)
-  const [reactivar, setReactivar] = useState(false)
   const honeypotRef = useRef(null)
   const phoneHoneypotRef = useRef(null)
   const dropdownRef = useRef(null)
@@ -123,14 +122,6 @@ export default function LandingForm({ program, region, formConfig, school, theme
   // (landing.commercialConsent === false); por defecto se muestra. La línea de
   // la política de privacidad NO se toca: esa se mantiene siempre.
   const showCommercialConsent = landing.commercialConsent !== false
-  const ofreceAlta = showCommercialConsent && !landing.consentText
-  const altaEmail = ofreceAlta && (
-    <label className={`my-3 flex items-start gap-2 text-xs leading-snug cursor-pointer ${isPaper || theme.hexboard ? 'text-black' : t.consent}`}>
-      <input type="checkbox" name="reactivar_email" checked={reactivar}
-        onChange={e => setReactivar(e.target.checked)} />
-      Si mi suscripción estaba inactiva, quiero volver a recibir correos comerciales de esta escuela.
-    </label>
-  )
 
   // Textos de las dos líneas legales. Por defecto van en castellano, que es lo
   // que sirven todas las marcas; el funnel puede sobrescribirlos desde la config
@@ -304,7 +295,6 @@ export default function LandingForm({ program, region, formConfig, school, theme
       // Evidencia de aceptación de políticas al enviar (mismo formato que el
       // funnel viejo guardaba en LeadRegister.conditions).
       conditions: `Acepta las políticas: ${new Date().toISOString()}`,
-      alta_email: ofreceAlta && reactivar && !wasCorrected ? 'reactivar-v1' : null,
     }
 
     // Variante A/B resuelta (Finance EU 55/56, Blocks EU 51/52 y EU-2 53/54,
@@ -586,7 +576,6 @@ export default function LandingForm({ program, region, formConfig, school, theme
           </p>
         </div>
 
-        {altaEmail}
         <button
           type="submit"
           disabled={submitting}
@@ -665,7 +654,6 @@ export default function LandingForm({ program, region, formConfig, school, theme
           </p>
         </div>
 
-        {altaEmail}
         <button
           type="submit"
           disabled={submitting}
@@ -743,7 +731,6 @@ export default function LandingForm({ program, region, formConfig, school, theme
           </p>
         </div>
 
-        {altaEmail}
         <button
           type="submit"
           disabled={submitting}
@@ -788,7 +775,6 @@ export default function LandingForm({ program, region, formConfig, school, theme
 
       {whatsappOptinField}
 
-      {altaEmail}
       <button
         type="submit"
         disabled={submitting}
