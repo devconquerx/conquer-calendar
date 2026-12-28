@@ -133,6 +133,17 @@ def aplicar(landing, cambios):
     return resultado
 
 
+def cambios_visibles(datos, base):
+    """Compara los textos como se muestran: HTML colapsa espacios y las listas omiten filas vacías."""
+    def normalizar(key, texto):
+        if key in IMAGENES:
+            return texto
+        lineas = texto.splitlines() if key in ('bullets', 'disclaimer') else [texto]
+        return [' '.join(linea.split()) for linea in lineas if linea.strip()]
+
+    return {k: v for k, v in datos.items() if normalizar(k, v) != normalizar(k, base[k])}
+
+
 def revision(f):
     return hashlib.sha256(json.dumps([f.config['landing'], f.edicion_landing],
                                      sort_keys=True).encode()).hexdigest()
@@ -267,7 +278,7 @@ def modificar(request, slug, variante, accion):
             if errores:
                 return JsonResponse({'errores': errores, 'mensaje': 'Revisa los campos marcados en rojo.'},
                                     status=400)
-            cambios = {k: v for k, v in datos.items() if v != base[k]}
+            cambios = cambios_visibles(datos, base)
             if accion == 'guardar':
                 estado[variante] = cambios
             elif variante == 'A':

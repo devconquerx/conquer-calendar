@@ -4,6 +4,7 @@ from unittest.mock import patch
 from django.test import Client, TestCase, override_settings
 
 from calendario.funnels.editor_landing import revision, valores
+from calendario.funnels.admin import FunnelFormAdminForm
 from calendario.funnels.models import FunnelForm, PruebaLanding, VisitaLanding
 from calendario.leads.models import Lead
 from calendario.leads.services.crm import push_lead
@@ -110,6 +111,38 @@ class EditorLandingTest(TestCase):
         self.assertContains(r, 'No se puede iniciar otra')
         self.assertEqual(self.enviar('guardar', 'B', title='Borrador').status_code, 200)
         self.assertEqual(self.enviar('publicar', 'B', title='Borrador').status_code, 409)
+        self.assertFalse(PruebaLanding.objects.exists())
+
+    def test_no_reserva_codigos_por_espacios_o_filas_vacias(self):
+        base = valores(self.f)
+        resp = self.enviar('publicar', 'B', bullets=base['bullets'] + '\n  \n',
+                           title='  ' + base['title'] + ' ')
+        self.assertEqual(resp.status_code, 400)
+        self.assertFalse(PruebaLanding.objects.exists())
+        self.assertFalse((self.f.edicion_landing or {}).get('activa'))
+
+    def test_el_admin_no_cambia_el_control_de_un_test_en_curso(self):
+        self.enviar('publicar', 'B', title='B')
+        campos = {k: getattr(self.f, k) for k in ('slug', 'escuela', 'region', 'key', 'activo', 'nombre')}
+        config = {**self.f.config, 'landing': {**self.f.config['landing'], 'title': 'Control cambiado'}}
+        form = FunnelFormAdminForm(data={**campos, 'config': config}, instance=self.f)
+        self.assertFalse(form.is_valid())
+        self.assertIn('prueba A/B', str(form.non_field_errors()))
+        self.f.refresh_from_db()
+        form = FunnelFormAdminForm(data={**campos, 'config': self.f.config, 'nombre': 'Nombre interno'},
+                                   instance=self.f)
+        self.assertTrue(form.is_valid(), form.errors)
+
+    def test_pestana_antigua_no_puede_publicar_ni_descartar_otro_borrador(self):
+        anterior = revision(self.f)
+        self.enviar('guardar', 'B', title='Cambio reciente')
+        for accion in ('publicar', 'descartar', 'guardar'):
+            resp = self.client.post(self.base + 'B/' + accion + '/',
+                                    data=json.dumps({**valores(self.f), 'title': 'Texto antiguo'}),
+                                    content_type='application/json', HTTP_X_REVISION=anterior)
+            self.assertEqual(resp.status_code, 409)
+        self.f.refresh_from_db()
+        self.assertEqual(self.f.edicion_landing['B']['title'], 'Cambio reciente')
         self.assertFalse(PruebaLanding.objects.exists())
 
     def test_una_visita_no_puede_atribuirse_a_otro_funnel(self):

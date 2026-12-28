@@ -30,10 +30,30 @@ class FunnelFormAdminForm(forms.ModelForm):
             )
         return config
 
+    def clean(self):
+        datos = super().clean()
+        if (self.instance.edicion_landing or {}).get('activa'):
+            identidad = {'slug', 'escuela', 'region', 'key', 'activo'}
+            landing = self.instance.config.get('landing')
+            if identidad.intersection(self.changed_data) or datos.get('config', {}).get('landing') != landing:
+                raise ValidationError(
+                    'Hay una prueba A/B de landing activa. Finalízala en Landings y eventos '
+                    'antes de cambiar la landing o la identidad del funnel.')
+        return datos
+
 
 @admin.register(FunnelForm)
 class FunnelFormAdmin(admin.ModelAdmin):
     form = FunnelFormAdminForm
+
+    def get_queryset(self, request):
+        qs = super().get_queryset(request)
+        # El POST de changeform_view ya es atómico. Serializarlo con el editor
+        # evita que un guardado del admin pise un test que acaba de arrancar.
+        if request.method == 'POST' and getattr(request.resolver_match, 'url_name', '') == 'funnels_funnelform_change':
+            return qs.select_for_update()
+        return qs
+
     list_display = ('escuela', 'region', 'key', 'nombre', 'activo')
     list_filter = ('escuela', 'region', 'activo')
     search_fields = ('key', 'slug', 'nombre')
