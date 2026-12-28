@@ -1,0 +1,312 @@
+"""Edición de la landing sin exponer el resto de la configuración del funnel."""
+import hashlib
+import json
+import logging
+import re
+import uuid
+from copy import deepcopy
+from secrets import choice
+
+from django.conf import settings
+from django.db import DatabaseError, transaction
+from django.db.models import Count, Q
+from django.http import Http404, JsonResponse
+from django.shortcuts import get_object_or_404
+from django.urls import reverse
+from django.utils import timezone
+from django.views.decorators.http import require_GET, require_POST
+from django.views.generic import TemplateView
+
+from calendario.permisos.decorators import requiere_permiso
+from calendario.permisos.mixins import RequierePermisoMixin
+
+from .models import FunnelForm, VisitaLanding
+from .views import _landing_url, _spa_render
+
+logger = logging.getLogger(__name__)
+
+SECCIONES = {
+    'Cabecera': {
+        'subtitle': 'Antetítulo', 'title': 'Título', 'description': 'Descripción',
+        'logoUrl': 'Logotipo',
+    },
+    'Formulario': {
+        'namePlaceholder': 'Nombre', 'emailPlaceholder': 'Correo',
+        'phonePlaceholder': 'Teléfono (vacío = automático)',
+        'countryLabel': 'País', 'countrySearch': 'Búsqueda de país',
+        'whatsappLabel': 'Casilla de WhatsApp', 'buttonText': 'Botón principal',
+    },
+    'Consentimiento y privacidad': {
+        'consentText': 'Comunicaciones comerciales', 'consentPrivacyPre': 'Aviso de privacidad',
+        'consentPrivacyLink': 'Texto del enlace a privacidad',
+    },
+    'Beneficios': {'bullets': 'Beneficios (uno por línea)'},
+    'Instructor': {
+        'instructor.name': 'Nombre', 'instructor.role': 'Cargo',
+        'instructor.description': 'Biografía', 'instructor.photoUrl': 'Fotografía',
+    },
+    'Pie de página · Compliance': {
+        'disclaimer': 'Aviso legal (un párrafo por línea)',
+        'contactLine': 'Contacto al final del aviso',
+        'copyright': 'Empresa y dirección · {año} se actualiza automáticamente',
+        'cookiesLabel': 'Política de cookies', 'privacyLabel': 'Política de privacidad',
+        'termsLabel': 'Términos y condiciones',
+    },
+    'Mensajes de validación': {
+        'missingName': 'Falta el nombre', 'shortName': 'Nombre corto',
+        'missingEmail': 'Falta el correo', 'invalidEmail': 'Correo incorrecto',
+        'missingPhone': 'Falta el teléfono', 'invalidPhone': 'Teléfono incorrecto',
+    },
+}
+IMAGENES = {'logoUrl', 'instructor.photoUrl'}
+HTML = {'title', 'subtitle', 'bullets', 'instructor.description'}
+MARCAS = {
+    'conquer-ai': ('Conquer Blocks', 'conquerblocks'),
+    'conquer-blocks': ('Conquer Blocks', 'conquerblocks'),
+    'conquer-languages': ('Conquer Languages', 'conquerlanguages'),
+    'conquer-finance': ('ConquerX', 'conquerfinance'),
+    'conquer-legal': ('Conquer Business', 'conquerlegal'),
+}
+
+
+def landings():
+    return [f for f in FunnelForm.objects.filter(activo=True).order_by('escuela', 'slug')
+            if isinstance((f.config or {}).get('landing'), dict)]
+
+
+def obtener(slug, variante, bloquear=False):
+    if variante not in ('A', 'B'):
+        raise Http404
+    qs = FunnelForm.objects.select_for_update() if bloquear else FunnelForm.objects.all()
+    f = get_object_or_404(qs, slug=slug, activo=True)
+    if not isinstance((f.config or {}).get('landing'), dict):
+        raise Http404
+    return f
+
+
+def valores(f):
+    landing = f.config['landing']
+    marca, dominio = MARCAS.get(f.escuela, ('Conquer', ''))
+    contacto = (f'Puedes contactarnos enviándonos un email a contacto@{dominio}.com'
+                if dominio and landing.get('disclaimerContact') is not False else '')
+    defaults = {
+        'namePlaceholder': 'Nombre sin apellidos *', 'emailPlaceholder': 'Tu mejor email *',
+        'buttonText': 'Ver video gratis', 'countryLabel': 'País', 'countrySearch': 'Buscar país...',
+        'whatsappLabel': 'OPCIONAL: Envíame un acceso directo a la repetición por WhatsApp',
+        'consentText': ('Al continuar aceptas que te enviemos tips, la repetición de la clase y recursos '
+                        'exclusivos por email/whatsapp. (Tranqui, solo contenido útil, nada de spam).'
+                        if f.slug == 'finance-eu' else 'Al proporcionarnos tu correo electrónico, aceptas '
+                        'recibir comunicaciones comerciales por parte de nuestra empresa.'),
+        'consentPrivacyPre': 'Al continuar, confirmas que has leído y aceptas nuestra',
+        'consentPrivacyLink': 'política de privacidad.',
+        'copyright': marca + ' {año} ® | ConquerX LLC | 16192 Coastal Highway, Lewes 19958, Delaware, USA',
+        'contactLine': contacto, 'cookiesLabel': 'Política de Cookies',
+        'privacyLabel': 'Política de Privacidad', 'termsLabel': 'Términos y Condiciones',
+        'missingName': 'El nombre es obligatorio', 'shortName': 'El nombre debe tener al menos 2 caracteres',
+        'missingEmail': 'El correo es obligatorio', 'invalidEmail': 'Correo electronico no valido',
+        'missingPhone': 'Ingresa tu número de WhatsApp', 'invalidPhone': 'Teléfono no válido',
+    }
+    campos = {}
+    for grupo in SECCIONES.values():
+        for key in grupo:
+            obj = (landing.get('instructor') or {}) if '.' in key else landing
+            valor = obj.get(key.split('.')[-1], defaults.get(key, ''))
+            campos[key] = '\n'.join(valor) if isinstance(valor, list) else (valor or '')
+    return campos
+
+
+def aplicar(landing, cambios):
+    resultado = deepcopy(landing)
+    for key, valor in cambios.items():
+        if key in ('bullets', 'disclaimer'):
+            valor = [s.strip() for s in valor.splitlines() if s.strip()]
+        if key.startswith('instructor.'):
+            resultado.setdefault('instructor', {})[key.split('.')[1]] = valor
+        else:
+            resultado[key] = valor
+    return resultado
+
+
+def revision(f):
+    return hashlib.sha256(json.dumps([f.config['landing'], f.edicion_landing],
+                                     sort_keys=True).encode()).hexdigest()
+
+
+def estadisticas(prueba):
+    if not prueba:
+        return []
+    filas = VisitaLanding.objects.filter(prueba=prueba).values('variante').annotate(
+        vistas=Count('pk'), leads=Count('pk', filter=Q(convertida=True))).order_by('variante')
+    return [dict(r, tasa=round(100 * r['leads'] / r['vistas'], 2)) for r in filas]
+
+
+class Editor(RequierePermisoMixin, TemplateView):
+    permiso_requerido = 'contenido_eventos.ver'
+    template_name = 'pages/panel/contenido/editor.html'
+
+    def get_context_data(self, slug, variante, **kwargs):
+        f = obtener(slug, variante)
+        estado = f.edicion_landing or {}
+        publicados = valores(f)
+        escrito = {**publicados, **estado.get(variante, {})}
+        secciones = []
+        for nombre, grupo in SECCIONES.items():
+            campos = []
+            for key, etiqueta in grupo.items():
+                imagen = key in IMAGENES
+                valor = escrito[key]
+                campos.append(dict(
+                    nombre=key, etiqueta=etiqueta, valor=valor, publicado=publicados[key],
+                    valor_original=publicados[key], es_imagen=imagen,
+                    url=valor if imagen else '', url_original=publicados[key] if imagen else '',
+                    tipo='lista' if key in ('bullets', 'disclaimer') else 'texto',
+                    ayuda='Admite &lt;strong&gt;, &lt;em&gt; y &lt;br&gt;.' if key in HTML else '',
+                    lineas=min(12, max(2, valor.count('\n') + 1)),
+                ))
+            secciones.append(dict(nombre=nombre, campos=campos))
+        base = (getattr(settings, 'FUNNEL_PUBLIC_BASE', {}).get(f.escuela) or '').rstrip('/')
+        args = [slug, variante]
+        editar = self.request.user.tiene_permiso('contenido_eventos.editar')
+        return {
+            **super().get_context_data(**kwargs),
+            'pagina': f, 'tipo': slug, 'variante': variante, 'secciones': secciones,
+            'fila': {'hay_cambios_sin_publicar': not estado.get('activa') and bool(estado.get(variante))},
+            'puede_editar': editar and not estado.get('activa'), 'gestionar': editar,
+            'activa': estado.get('activa'), 'revision': revision(f),
+            'resultados': estadisticas(estado.get('prueba')),
+            'url_preview': reverse('panel_contenido:preview', args=args),
+            'url_publica': base + _landing_url(f.escuela, f.region, slug=slug)
+                           + ('' if base else '?escuela=' + f.escuela),
+            **{'url_' + a: reverse('panel_contenido:modificar', args=args + [a])
+               for a in ('guardar', 'publicar', 'descartar', 'subir', 'finalizar')},
+        }
+
+
+@require_GET
+@requiere_permiso('contenido_eventos.ver')
+def preview(request, slug, variante):
+    f = obtener(slug, variante)
+    f.config['landing'] = aplicar(f.config['landing'], (f.edicion_landing or {}).get(variante, {}))
+    response = _spa_render(request, f, 'landing', preview=True)
+    response['X-Frame-Options'] = 'SAMEORIGIN'
+    response['Content-Security-Policy'] = (
+        "frame-ancestors 'self'; form-action 'none'; connect-src 'none'; "
+        "script-src 'self'; frame-src 'none'; img-src 'self' data: blob:"
+    )
+    return response
+
+
+def validar(datos, base, slug):
+    errores = []
+    for key, valor in datos.items():
+        if key not in base or not isinstance(valor, str) or len(valor) > 16000:
+            errores.append(key)
+        elif valor == base[key]:
+            continue
+        elif key in IMAGENES:
+            if valor and not re.fullmatch(r'/media/eventos/funnel-' + re.escape(slug)
+                                          + r'/[\w-]+\.(?:png|jpe?g|webp|gif|avif)', valor):
+                errores.append(key)
+        elif '<' in (re.sub(r'</?(?:strong|em|b|i)>|<br\s*/?>', '', valor, flags=re.I)
+                     if key in HTML else valor):
+            errores.append(key)
+        elif not valor.strip() and key not in {
+                'subtitle', 'description', 'instructor.role', 'contactLine', 'phonePlaceholder',
+                'bullets', 'instructor.description'}:
+            errores.append(key)
+    return errores
+
+
+@require_POST
+@requiere_permiso('contenido_eventos.ver')
+@requiere_permiso('contenido_eventos.editar')
+def modificar(request, slug, variante, accion):
+    if accion == 'subir':
+        from .views_panel import guardar_imagen
+        obtener(slug, variante)
+        return guardar_imagen(request, 'funnel-' + slug)
+    if accion not in ('guardar', 'publicar', 'descartar', 'finalizar'):
+        raise Http404
+    with transaction.atomic():
+        f = obtener(slug, variante, bloquear=True)
+        estado = f.edicion_landing or {}
+        if request.headers.get('X-Revision') != revision(f):
+            return JsonResponse({'mensaje': 'Otra edición ha cambiado esta landing. Recarga antes de continuar.'},
+                                status=409)
+        if bool(estado.get('activa')) != (accion == 'finalizar'):
+            return JsonResponse({'mensaje': 'Comprueba el estado de la prueba A/B.'}, status=409)
+        campos = ['edicion_landing', 'actualizado_en']
+        if accion == 'descartar':
+            estado.pop(variante, None)
+        elif accion == 'finalizar':
+            if variante == 'B':
+                f.config['landing'] = aplicar(f.config['landing'], estado['B'])
+                campos.append('config')
+            estado.pop('B', None)
+            estado['activa'] = False
+        else:
+            try:
+                datos = json.loads(request.body)
+            except ValueError:
+                datos = None
+            base = valores(f)
+            if not isinstance(datos, dict) or datos.keys() != base.keys():
+                return JsonResponse({'mensaje': 'Formulario incompleto. Recarga el editor.'}, status=400)
+            errores = validar(datos, base, slug)
+            if errores:
+                return JsonResponse({'errores': errores, 'mensaje': 'Revisa los campos marcados en rojo.'},
+                                    status=400)
+            cambios = {k: v for k, v in datos.items() if v != base[k]}
+            if accion == 'guardar':
+                estado[variante] = cambios
+            elif variante == 'A':
+                f.config['landing'] = aplicar(f.config['landing'], cambios)
+                estado.pop('A', None)
+                campos.append('config')
+            elif not cambios or estado.get('A'):
+                return JsonResponse({'mensaje': 'Publica o descarta el borrador A y diferencia B de A.'},
+                                    status=400)
+            else:
+                estado.update(B=cambios, prueba=str(uuid.uuid4()), activa=True)
+        if 'config' in campos or accion == 'publicar':
+            estado.update(fecha=timezone.now().isoformat(), autor=request.user.pk)
+        f.edicion_landing = estado
+        f.save(update_fields=campos)
+        return JsonResponse({'ok': True, 'revision': revision(f), 'sin_publicar': bool(estado.get(variante))})
+
+
+def asignar(funnel, cfg):
+    """Reparto por carga, independiente de utm_form_variant y sin cookies."""
+    estado = funnel.edicion_landing or {}
+    if not estado.get('activa'):
+        return
+    variante = choice(('A', 'B'))
+    try:
+        with transaction.atomic():
+            visita = VisitaLanding.objects.create(prueba=estado['prueba'], variante=variante)
+    except DatabaseError:
+        logger.exception('No se pudo medir la carga A/B de %s', funnel.slug)
+        return
+    if variante == 'B':
+        cfg['landing'] = aplicar(cfg['landing'], estado['B'])
+    cfg['visitaLanding'] = str(visita.pk)
+
+
+def registrar_conversion(visita, slug, escuela):
+    """El navegador devuelve el identificador aleatorio de la carga, nunca la variante."""
+    if not isinstance(visita, str) or not slug:
+        return
+    try:
+        identificador = uuid.UUID(visita)
+    except ValueError:
+        return
+    try:
+        with transaction.atomic():
+            prueba = FunnelForm.objects.filter(
+                slug=slug, escuela=escuela, edicion_landing__activa=True,
+            ).values_list('edicion_landing__prueba', flat=True).first()
+            if prueba:
+                VisitaLanding.objects.filter(pk=identificador, prueba=prueba, convertida=False).update(
+                    convertida=True)
+    except DatabaseError:
+        logger.exception('No se pudo medir la conversión A/B de %s', slug)

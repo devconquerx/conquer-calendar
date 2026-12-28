@@ -1,8 +1,40 @@
 {% extends 'layout/panel.html' %}
 
-{% block title %}Textos de las páginas de evento · {% endblock %}
+{% block title %}Landings y eventos · {% endblock %}
 
 {% block content %}
+<div class="d-flex align-items-center justify-content-between flex-wrap gap-3 mb-5">
+    <div>
+        <h3 class="fw-medium mb-1">Landings de funnels</h3>
+        <p class="text-muted fs-7 mb-0">Elige la escuela, región y página. Los borradores no afectan al tráfico.</p>
+    </div>
+    <a href="#eventos" class="btn btn-sm btn-light-primary">Ir a eventos ↓</a>
+</div>
+<div class="card table-responsive mb-10">
+    <table class="table table-row-bordered align-middle mb-0">
+        <thead><tr class="text-muted fs-7 text-uppercase">
+            <th class="ps-6">Escuela</th><th>Landing</th><th>Estado</th><th></th>
+        </tr></thead>
+        <tbody>
+        {% for f in landings %}
+            <tr>
+                <td class="ps-6 fw-semibold">{{ f.escuela }}</td>
+                <td>{{ f.slug }} <span class="text-muted ms-2">{{ f.nombre }}</span></td>
+                <td>
+                    {% if f.edicion_landing.activa %}<span class="badge badge-light-success">A/B en curso</span>
+                    {% elif f.edicion_landing.A or f.edicion_landing.B %}<span class="badge badge-light-warning">Borrador</span>
+                    {% else %}<span class="badge badge-light">Publicada</span>{% endif %}
+                </td>
+                <td class="text-end pe-6">
+                    <a class="btn btn-sm btn-light me-2" href="{% url 'panel_contenido:landing' f.slug 'B' %}">Prueba A/B</a>
+                    <a class="btn btn-sm btn-primary" href="{% url 'panel_contenido:landing' f.slug 'A' %}">Editar landing</a>
+                </td>
+            </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</div>
+<div id="eventos"></div>
 <div class="d-flex justify-content-between align-items-center mb-5 flex-wrap gap-3">
     <div>
         <h3 class="fw-medium mb-1">Textos de las páginas de evento</h3>

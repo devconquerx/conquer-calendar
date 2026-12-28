@@ -718,7 +718,7 @@ def _render_ssr(*, stage, slug, escuela, region, program,
         return ''
 
 
-def _spa_render(request, funnel, stage, escuela=None, region=None):
+def _spa_render(request, funnel, stage, escuela=None, region=None, *, preview=False):
     """Renderiza el shell único de la SPA del funnel en la etapa indicada.
 
     Todas las etapas (landing → video → stepform → confirmación) comparten
@@ -732,6 +732,11 @@ def _spa_render(request, funnel, stage, escuela=None, region=None):
     region = region or (funnel.region if funnel else '')
     base = _base_path(request)
     cfg = dict((funnel.config if funnel else None) or {})
+    if preview:
+        cfg['editorPreview'] = True
+    elif stage == 'landing' and funnel and request.method == 'GET' and funnel.edicion_landing:
+        from .editor_landing import asignar
+        asignar(funnel, cfg)
     if not cfg.get('video') and escuela in _VIDEO_DEFAULTS:
         cfg['video'] = _VIDEO_DEFAULTS[escuela]
 
@@ -775,6 +780,7 @@ def _spa_render(request, funnel, stage, escuela=None, region=None):
             'program': program,
             'stage': stage,
             'funnel_config': cfg,
+            'editor_preview': preview,
             'video_enabled': video_enabled,
             'landing_url': landing_url,
             'video_url': video_url,

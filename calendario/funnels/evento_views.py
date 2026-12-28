@@ -919,7 +919,21 @@ def evento_online_alias(request):
     return redirect(destino)
 
 
-class EventoView(TemplateView):
+class VistaConBorrador(TemplateView):
+    def dispatch(self, request, *args, **kwargs):
+        response = super().dispatch(request, *args, **kwargs)
+        if request.GET.get('borrador') and request.user.is_authenticated and (
+                request.user.tiene_permiso('contenido_eventos.ver') or puede_ver_borrador(request)):
+            response['X-Frame-Options'] = 'SAMEORIGIN'
+            response['Cache-Control'] = 'private, no-store'
+            response['Content-Security-Policy'] = (
+                "frame-ancestors 'self'; form-action 'none'; connect-src 'none'; "
+                "script-src 'none'; frame-src 'none'; img-src 'self' data: https://cdn.prod.website-files.com"
+            )
+        return response
+
+
+class EventoView(VistaConBorrador):
     """Pantalla del evento. La escuela se resuelve por dominio, igual que el
     resto de páginas de marca; en local se pasa con ?escuela=."""
 
@@ -984,7 +998,7 @@ class EventoView(TemplateView):
         return ctx
 
 
-class GraciasView(TemplateView):
+class GraciasView(VistaConBorrador):
     """Página de "gracias" del evento, a la que lleva el registro.
 
     Se resuelve la escuela igual que en `EventoView`. No hace falta prohibir la
@@ -1031,7 +1045,7 @@ class GraciasView(TemplateView):
         return ctx
 
 
-class PaginaDeCampanaView(TemplateView):
+class PaginaDeCampanaView(VistaConBorrador):
     """Página de evento de una campaña concreta (p.ej. la Coding Week).
 
     Se resuelve por la ruta, no por el dominio: cada una es de una marca y de

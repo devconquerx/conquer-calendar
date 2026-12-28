@@ -74,7 +74,9 @@ function PaperboardLanding({ school, program, region, formConfig, theme, assets,
   const accent = theme.accent || {}
   const footer = theme.footer || {}
   const landing = formConfig?.landing || formConfig?.welcome || {}
-  const contactLine = landing.disclaimerContact !== false && footer.contactEmail
+  const contactLine = landing.contactLine != null
+    ? ` ${landing.contactLine}`
+    : landing.disclaimerContact !== false && footer.contactEmail
     ? ` Puedes contactarnos enviándonos un email a ${footer.contactEmail}`
     : null
   // Ancho de la columna de contenido (réplica del `container-large` de Webflow:
@@ -163,7 +165,7 @@ function PaperboardLanding({ school, program, region, formConfig, theme, assets,
       <main className="relative z-10 flex-1 w-full mx-auto px-5 flex flex-col" style={{ maxWidth: columnMaxWidth }}>
         {/* Logo: imagen centrada (sin tarjeta) */}
         <div className="py-4 flex justify-center">
-          <img src={assets.logo} alt={footer.copyrightBrand || 'Conquer'} className="w-auto" style={{ height: theme.landing?.logoHeight || '36px' }} />
+          <img src={landing.logoUrl || assets.logo} alt={footer.copyrightBrand || 'Conquer'} className="w-auto" style={{ height: theme.landing?.logoHeight || '36px' }} />
         </div>
 
         {/* Hero: badge + título + descripción */}
@@ -264,12 +266,12 @@ function PaperboardLanding({ school, program, region, formConfig, theme, assets,
         <div className="border-t border-[#404040] my-6" />
         <div className="flex flex-col md:flex-row justify-between items-center gap-4 text-xs font-light text-cb-ink2 leading-tight">
           <p className="text-center md:text-left">
-            {footer.copyrightBrand || 'Conquer'} {new Date().getFullYear()} &reg; | ConquerX LLC | 16192 Coastal Highway, Lewes 19958, Delaware, USA
+            {(landing.copyright || `${footer.copyrightBrand || 'Conquer'} {año} ® | ConquerX LLC | 16192 Coastal Highway, Lewes 19958, Delaware, USA`).replaceAll('{año}', String(new Date().getFullYear()))}
           </p>
           <div className="flex gap-4 flex-shrink-0 text-xs">
-            <a href={footer.legal?.cookies} target="_blank" rel="noopener noreferrer" className="hover:text-cb-ink">Política de Cookies</a>
-            <a href={footer.legal?.privacy} target="_blank" rel="noopener noreferrer" className="hover:text-cb-ink">Política de Privacidad</a>
-            <a href={footer.legal?.terms} target="_blank" rel="noopener noreferrer" className="hover:text-cb-ink">Términos y Condiciones</a>
+            <a href={footer.legal?.cookies} target="_blank" rel="noopener noreferrer" className="hover:text-cb-ink">{landing.cookiesLabel || 'Política de Cookies'}</a>
+            <a href={footer.legal?.privacy} target="_blank" rel="noopener noreferrer" className="hover:text-cb-ink">{landing.privacyLabel || 'Política de Privacidad'}</a>
+            <a href={footer.legal?.terms} target="_blank" rel="noopener noreferrer" className="hover:text-cb-ink">{landing.termsLabel || 'Términos y Condiciones'}</a>
           </div>
         </div>
       </footer>

@@ -172,6 +172,7 @@ export default function LandingForm({ program, region, formConfig, school, theme
   }, [dropdownOpen])
 
   const phonePlaceholder = useMemo(() => {
+    if (landing.phonePlaceholder) return landing.phonePlaceholder
     // Variante 55 (checkbox) Y 56 (siempre visible) de Finance EU son ambas un
     // campo de WhatsApp, no de teléfono genérico — solo la 55 pasaba por
     // showWhatsappOptin; la 56 caía al placeholder de ejemplo numérico.
@@ -183,7 +184,7 @@ export default function LandingForm({ program, region, formConfig, school, theme
       if (ex) return ex.format('NATIONAL')
     } catch {}
     return 'Teléfono *'
-  }, [selectedCountry, showWhatsappOptin, alwaysPhone])
+  }, [selectedCountry, showWhatsappOptin, alwaysPhone, landing.phonePlaceholder])
 
   const filteredCountries = useMemo(() => {
     if (!search) return countries
@@ -216,14 +217,14 @@ export default function LandingForm({ program, region, formConfig, school, theme
   const validate = () => {
     const newErrors = {}
     if (!name.trim()) {
-      newErrors.name = 'El nombre es obligatorio'
+      newErrors.name = landing.missingName || 'El nombre es obligatorio'
     } else if (isPaper && name.trim().length < 2) {
-      newErrors.name = 'El nombre debe tener al menos 2 caracteres'
+      newErrors.name = landing.shortName || 'El nombre debe tener al menos 2 caracteres'
     }
     if (!email.trim()) {
-      newErrors.email = 'El correo es obligatorio'
+      newErrors.email = landing.missingEmail || 'El correo es obligatorio'
     } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      newErrors.email = 'Correo electronico no valido'
+      newErrors.email = landing.invalidEmail || 'Correo electronico no valido'
     }
     if (phoneVisible) {
       const digits = phone.replace(/\D/g, '')
@@ -231,11 +232,11 @@ export default function LandingForm({ program, region, formConfig, school, theme
       // funnels que lo piden siempre (landing.phoneRequired, hoy Conquer AI).
       const phoneRequired = wantsWhatsapp || alwaysPhone
       if (phoneRequired && !digits) {
-        newErrors.phone = 'Ingresa tu número de WhatsApp'
+        newErrors.phone = landing.missingPhone || 'Ingresa tu número de WhatsApp'
       } else if (digits) {
         const fullNumber = construirE164(phone, selectedCountry?.iso2, selectedCountry?.phoneCode)
         if (!isPossiblePhoneNumber(fullNumber)) {
-          newErrors.phone = 'Teléfono no válido'
+          newErrors.phone = landing.invalidPhone || 'Teléfono no válido'
         }
       }
     }
@@ -245,6 +246,7 @@ export default function LandingForm({ program, region, formConfig, school, theme
 
   const handleSubmit = async (e) => {
     e.preventDefault()
+    if (formConfig?.editorPreview) return
     if (!validate()) return
 
     setSubmitting(true)
@@ -285,6 +287,7 @@ export default function LandingForm({ program, region, formConfig, school, theme
 
     const body = {
       ...trackingPayload,
+      ...(formConfig?.visitaLanding ? { visita_landing: formConfig.visitaLanding } : {}),
       ...(ipv6 ? { ipv6_address: ipv6 } : {}),
       event_id: eventId,
       name: trimmedName,
@@ -402,7 +405,7 @@ export default function LandingForm({ program, region, formConfig, school, theme
                 <svg className="w-3 h-3 opacity-40 ml-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" /></svg>
               </>
             ) : (
-              <span className="opacity-50">País</span>
+              <span className="opacity-50">{landing.countryLabel || 'País'}</span>
             )}
           </button>
 
@@ -414,7 +417,7 @@ export default function LandingForm({ program, region, formConfig, school, theme
                   type="text"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Buscar país..."
+                  placeholder={landing.countrySearch || 'Buscar país...'}
                   className="w-full bg-gray-100 text-gray-900 text-sm px-3 py-2 rounded outline-none placeholder:text-gray-400"
                 />
               </div>
@@ -472,7 +475,7 @@ export default function LandingForm({ program, region, formConfig, school, theme
         style={{ accentColor: accent.ring || '#1845D6' }}
       />
       <span className={`text-[15px] font-medium leading-snug ${isPaper ? 'text-black' : t.consent}`}>
-        OPCIONAL: Envíame un acceso directo a la repetición por WhatsApp
+        {landing.whatsappLabel || 'OPCIONAL: Envíame un acceso directo a la repetición por WhatsApp'}
       </span>
     </label>
   ) : null
@@ -563,7 +566,7 @@ export default function LandingForm({ program, region, formConfig, school, theme
         <div className="flex flex-col gap-1 text-sm leading-[21px]">
           {showCommercialConsent && (
             <p>
-              {experiment?.whatsappComplianceText
+              {experiment?.whatsappComplianceText && !landing.consentText
                 ? 'Al continuar aceptas que te enviemos tips, la repetición de la clase y recursos exclusivos por email/whatsapp. (Tranqui, solo contenido útil, nada de spam).'
                 : consentText}
             </p>
@@ -718,7 +721,7 @@ export default function LandingForm({ program, region, formConfig, school, theme
                   se dispara junto con el checkbox/campo de WhatsApp de ambas variantes
                   55/56 — no es específico de una sola) para mencionar WhatsApp; el resto
                   de marcas conserva el texto genérico. */}
-              {experiment?.whatsappComplianceText
+              {experiment?.whatsappComplianceText && !landing.consentText
                 ? 'Al continuar aceptas que te enviemos tips, la repetición de la clase y recursos exclusivos por email/whatsapp. (Tranqui, solo contenido útil, nada de spam).'
                 : consentText}
             </p>

@@ -50,11 +50,12 @@
   display:flex;align-items:center;justify-content:space-between;gap:10px;
   padding:8px 10px;background:var(--bs-gray-100);border-bottom:1px solid var(--bs-gray-300);
 }
-.ct-vista-marco{background:var(--bs-gray-200);display:flex;justify-content:center}
+.ct-vista-marco{background:var(--bs-gray-200);display:flex;justify-content:center;overflow:hidden}
 .ct-vista-marco iframe{
   width:100%;height:calc(100vh - 220px);border:0;background:#fff;transition:width .15s;
 }
-.ct-vista-marco.movil iframe{width:420px}
+.ct-vista-marco.movil iframe{width:390px}
+.ct-vista-marco:not(.movil) iframe{flex:none;width:100%;zoom:var(--escala,1);height:calc((100vh - 220px) / var(--escala,1))}
 
 .ct-estado{font-size:12px;color:var(--bs-gray-600)}
 .ct-imagen{display:flex;align-items:center;gap:14px}
@@ -73,6 +74,7 @@
 }
 @media (max-width:1200px){
   .ct-cuerpo{flex-direction:column}
+  .ct-campos{width:100%}
   .ct-vista{position:static;width:100%}
   .ct-vista-marco iframe{height:70vh}
 }
@@ -91,26 +93,45 @@
   </div>
 
   <div class="d-flex align-items-center gap-2 flex-wrap">
-    <span class="ct-estado" id="ct-estado">
+    <span class="ct-estado" id="ct-estado" role="status">
       {% if fila.hay_cambios_sin_publicar %}Hay un borrador sin publicar{% endif %}
     </span>
     {% if puede_editar %}
     <button type="button" class="btn btn-sm btn-light" id="ct-descartar"
             {% if not fila.hay_cambios_sin_publicar %}disabled{% endif %}>Descartar borrador</button>
     <button type="button" class="btn btn-sm btn-light-primary" id="ct-guardar">Guardar borrador</button>
-    <button type="button" class="btn btn-sm btn-primary" id="ct-publicar">Publicar</button>
+    <button type="button" class="btn btn-sm btn-primary" id="ct-publicar">{% if variante == 'B' %}Iniciar prueba A/B{% else %}Publicar{% endif %}</button>
+    {% elif activa and gestionar %}
+    <button type="button" class="btn btn-sm btn-primary" id="ct-finalizar">Finalizar y dejar {{ variante }}</button>
     {% else %}
     <span class="badge badge-light-warning">Solo lectura: te falta el permiso para editar</span>
     {% endif %}
   </div>
 </div>
 
+{% if variante %}
+<div class="card card-body py-4 mb-5">
+  <div class="d-flex align-items-center flex-wrap gap-3">
+    <a class="btn btn-sm {% if variante == 'A' %}btn-primary{% else %}btn-light{% endif %}" href="{% url 'panel_contenido:landing' pagina.slug 'A' %}">A · Principal</a>
+    <a class="btn btn-sm {% if variante == 'B' %}btn-primary{% else %}btn-light{% endif %}" href="{% url 'panel_contenido:landing' pagina.slug 'B' %}">B · Alternativa</a>
+    <span class="fs-7">{% if activa %}Prueba activa · Edición pausada. Selecciona la versión que quieres conservar.
+    {% elif variante == 'B' %}B parte de la versión publicada de A. Al iniciar, cada carga recibe A o B al azar (50/50).
+    {% else %}Publicar actualiza esta landing. Para comparar dos versiones, prepara B después de publicar A.{% endif %}</span>
+  </div>
+  {% if resultados %}<div class="mt-3 fs-7">
+    <strong>{% if activa %}Prueba en curso{% else %}Última prueba{% endif %}</strong> · Cargas con registro, no visitantes únicos
+    {% for r in resultados %}<span class="ms-4">{{ r.variante }}: {{ r.leads }}/{{ r.vistas }} ({{ r.tasa }} %)</span>{% endfor %}
+  </div>{% endif %}
+</div>
+{% endif %}
 <div class="ct-cuerpo">
   <div class="ct-campos">
     <div class="ct-aviso">
-      {{ ayuda_html|safe }}
+      {% if variante %}Los campos de teléfono y WhatsApp solo aparecen cuando corresponden al formulario. El aviso legal está en «Pie de página · Compliance». El botón del formulario está desactivado en la vista previa.
+      {% else %}{{ ayuda_html|safe }}
       <br>Una caja vacía no borra nada: ese texto vuelve a ser el original, así que vaciarla
       es la forma de deshacer un cambio.
+      {% endif %}
     </div>
 
     <form id="ct-form" onsubmit="return false">
@@ -125,7 +146,8 @@
           {% if campo.es_imagen %}
           <div class="ct-imagen" data-original="{{ campo.valor_original }}"
                data-url-original="{{ campo.url_original }}">
-            <img class="ct-miniatura" src="{{ campo.url }}" alt="">
+            <img class="ct-miniatura" {% if campo.url %}src="{{ campo.url }}"{% else %}hidden{% endif %} alt="">
+            {% if puede_editar %}
             <div class="ct-imagen-acciones">
               <label class="btn btn-sm btn-light-primary mb-0">
                 Subir otra
@@ -133,10 +155,12 @@
               </label>
               <button type="button" class="btn btn-sm btn-light ct-restaurar"
                       {% if campo.valor == campo.valor_original %}disabled{% endif %}>
-                Restaurar la original
+                {% if variante %}Restaurar publicada{% else %}Restaurar la original{% endif %}
               </button>
               <span class="ct-imagen-estado"></span>
+              {% if variante %}<button type="button" class="btn btn-sm btn-light ct-tema">Usar imagen del tema</button>{% endif %}
             </div>
+            {% endif %}
           </div>
           <input type="hidden" name="{{ campo.nombre }}" value="{{ campo.valor }}">
 
@@ -186,8 +210,7 @@
       </div>
     </div>
     <div class="text-muted fs-8 mt-2">
-      Esta vista previa lleva tu borrador. Quien entre a
-      <a href="{{ url_publica }}" target="_blank" rel="noopener">la página</a> sigue viendo lo publicado.
+      Vista previa privada · <a href="{{ url_publica }}" target="_blank" rel="noopener">Ver página pública ↗</a>
     </div>
   </div>
 </div>
@@ -202,6 +225,8 @@
 <script>
 (function () {
   var PUEDE_EDITAR = {{ puede_editar|yesno:"true,false" }};
+  var variante = '{{ variante|escapejs }}';
+  var revision = '{{ revision|escapejs }}';
   var URLS = {
     guardar: '{{ url_guardar }}',
     publicar: '{{ url_publicar }}',
@@ -213,6 +238,16 @@
   var sucio = false;      // hay cambios sin guardar en el borrador
   var guardando = false;
   var temporizador = null;
+  var subiendo = 0;
+  var marco = document.getElementById('ct-marco');
+  new ResizeObserver(function () {
+    marco.style.setProperty('--escala', Math.min(1, Math.max(1, marco.clientWidth) / 1280));
+  }).observe(marco);
+  document.querySelectorAll('.ct-seccion').forEach(function (grupo) {
+    grupo.addEventListener('toggle', function () {
+      if (grupo.open) grupo.querySelectorAll('.CodeMirror').forEach(function (cm) { cm.CodeMirror.refresh(); });
+    });
+  });
 
   function csrf() {
     var m = document.cookie.match(/(^|;\s*)csrftoken=([^;]+)/);
@@ -262,6 +297,7 @@
      ruta. La miniatura se actualiza al vuelo y la vista previa la recoge en el
      siguiente guardado del borrador. */
   document.querySelectorAll('.ct-campo-imagen').forEach(function (caja) {
+    if (!PUEDE_EDITAR) return;
     var oculto = caja.querySelector('input[type=hidden]');
     var miniatura = caja.querySelector('.ct-miniatura');
     var archivo = caja.querySelector('input[type=file]');
@@ -271,7 +307,9 @@
 
     function fija(valor, url) {
       oculto.value = valor;
-      miniatura.src = url;
+      miniatura.hidden = !url;
+      if (url) miniatura.src = url;
+      else miniatura.removeAttribute('src');
       restaurar.disabled = valor === ficha.dataset.original;
       marcaCambio(caja, valor);
       sucio = true;
@@ -283,6 +321,7 @@
       if (!f) return;
       aviso.classList.remove('error');
       aviso.textContent = 'Subiendo…';
+      subiendo++;
       var cuerpo = new FormData();
       cuerpo.append('archivo', f);
       fetch(URLS.subir, {
@@ -303,13 +342,14 @@
       }).catch(function () {
         aviso.classList.add('error');
         aviso.textContent = 'No se ha podido subir (¿se ha caído la conexión?).';
-      });
+      }).finally(function () { subiendo--; });
     });
 
     restaurar.addEventListener('click', function () {
       aviso.textContent = '';
       fija(ficha.dataset.original, ficha.dataset.urlOriginal);
     });
+    caja.querySelector('.ct-tema')?.addEventListener('click', function () { fija('', ''); });
   });
 
   /* Los enlaces (el grupo de WhatsApp) van en una caja normal: se pueden dejar
@@ -364,11 +404,15 @@
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
+        'X-Revision': revision,
         'X-CSRFToken': csrf(),
         'X-Requested-With': 'XMLHttpRequest'
       },
       body: JSON.stringify(datos())
-    }).then(function (r) { return r.json().then(function (j) { return { ok: r.ok, json: j }; }); });
+    }).then(function (r) { return r.json().then(function (j) {
+      if (j.revision) revision = j.revision;
+      return { ok: r.ok, json: j };
+    }); });
   }
 
   /* La vista previa se recarga conservando el punto de la página en el que
@@ -386,20 +430,27 @@
   }
 
   function guardarBorrador() {
-    if (!PUEDE_EDITAR || guardando) return;
+    if (!PUEDE_EDITAR) return;
+    clearTimeout(temporizador);
+    if (guardando) {
+      temporizador = setTimeout(guardarBorrador, 350);
+      return;
+    }
+    var snapshot = JSON.stringify(datos());
     guardando = true;
     estado('Guardando…');
     return envia(URLS.guardar).then(function (r) {
       guardando = false;
       if (!r.ok) {
         pinta(r.json.errores);
-        estado('No se ha guardado: revisa los campos marcados en rojo.');
+        estado(r.json.mensaje || 'No se ha guardado: revisa los campos marcados en rojo.');
         return;
       }
       pinta([]);
+      if (snapshot !== JSON.stringify(datos())) return guardarBorrador();
       sucio = false;
-      estado('Borrador guardado. Sin publicar.');
-      document.getElementById('ct-descartar').disabled = false;
+      estado(r.json.sin_publicar === false ? 'Sin cambios pendientes.' : 'Borrador guardado. Sin publicar.');
+      document.getElementById('ct-descartar').disabled = r.json.sin_publicar === false;
       recargaVista();
     }).catch(function () {
       guardando = false;
@@ -407,37 +458,57 @@
     });
   }
 
+  document.getElementById('ct-finalizar')?.addEventListener('click', function () {
+    if (!confirm('¿Cerrar el test y mostrar solo ' + variante + ' a todos?')) return;
+    envia('{{ url_finalizar }}').then(function (r) {
+      if (r.ok) window.location.reload();
+      else estado(r.json.mensaje);
+    }).catch(function () { estado('No se pudo finalizar. Recarga para comprobar el estado.'); });
+  });
+
   if (PUEDE_EDITAR) {
     document.getElementById('ct-guardar').addEventListener('click', guardarBorrador);
 
     document.getElementById('ct-publicar').addEventListener('click', function () {
-      if (!confirm('Se van a publicar estos textos. La página pública cambia al momento.')) return;
+      if (subiendo) return estado('Espera a que termine la subida de imágenes.');
+      if (guardando) return estado('Espera a que termine el guardado.');
+      if (!confirm(variante === 'B' ? '¿Repartir el tráfico entre A y B al 50 %?' : 'Se van a publicar estos textos. La página pública cambia al momento.')) return;
+      clearTimeout(temporizador);
+      guardando = true;
+      var snapshot = JSON.stringify(datos());
       estado('Publicando…');
       envia(URLS.publicar).then(function (r) {
+        guardando = false;
         if (!r.ok) {
           pinta(r.json.errores);
-          estado('No se ha publicado: revisa los campos marcados en rojo.');
+          estado(r.json.mensaje || 'No se ha publicado: revisa los campos marcados en rojo.');
           return;
         }
+        if (snapshot !== JSON.stringify(datos())) return guardarBorrador();
         sucio = false;
+        if (variante) return window.location.reload();
         pinta([]);
         editores.forEach(function (e) { e.caja.dataset.publicado = e.cm.getValue(); marcaCambio(e.caja, e.cm.getValue()); });
         document.getElementById('ct-descartar').disabled = true;
         estado(r.json.mensaje);
         recargaVista();
-      });
+      }).catch(function () { guardando = false; estado('No se pudo confirmar la publicación. Recarga para comprobarla.'); });
     });
 
     document.getElementById('ct-descartar').addEventListener('click', function () {
+      if (subiendo) return estado('Espera a que termine la subida de imágenes.');
+      if (guardando) return estado('Espera a que termine el guardado.');
       if (!confirm('Se pierde lo escrito desde la última publicación. ¿Seguimos?')) return;
-      fetch(URLS.descartar, {
-        method: 'POST',
-        headers: { 'X-CSRFToken': csrf(), 'X-Requested-With': 'XMLHttpRequest' }
-      }).then(function () { window.location.reload(); });
+      clearTimeout(temporizador);
+      envia(URLS.descartar).then(function (r) {
+        if (!r.ok) return estado(r.json.mensaje);
+        sucio = false;
+        window.location.reload();
+      }).catch(function () { estado('No se pudo descartar el borrador.'); });
     });
 
     window.addEventListener('beforeunload', function (e) {
-      if (!sucio) return;
+      if (!sucio && !subiendo) return;
       e.preventDefault();
       e.returnValue = '';
     });

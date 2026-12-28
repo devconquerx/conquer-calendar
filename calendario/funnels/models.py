@@ -46,6 +46,8 @@ class FunnelForm(models.Model):
             'cancel_screen, settings, theme, messages.'
         ),
     )
+    # Separado de config: el JSON público nunca incluye borradores ni la otra variante.
+    edicion_landing = models.JSONField(null=True, editable=False)
     activo = models.BooleanField(default=True, verbose_name='Activo')
     creado_en = models.DateTimeField(auto_now_add=True)
     actualizado_en = models.DateTimeField(auto_now=True)
@@ -58,6 +60,15 @@ class FunnelForm(models.Model):
 
     def __str__(self):
         return f'{self.nombre} ({self.escuela}/{self.region})'
+
+
+class VisitaLanding(models.Model):
+    """Una carga del experimento, sin identificadores del visitante."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    prueba = models.UUIDField(db_index=True)
+    variante = models.CharField(max_length=1)
+    creada = models.DateTimeField(auto_now_add=True)
+    convertida = models.BooleanField(default=False)
 
 
 class FunnelScoring(models.Model):

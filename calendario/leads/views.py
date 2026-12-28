@@ -109,6 +109,7 @@ def register_lead(request):
     # (FUNNEL_TAG_MAPPING, STANDARD_LEAD_FUNNELS, guardas de deduplicación como
     # `funnel == 'cg-eu'`): mandar el slug largo ('finance-latam') deja al lead
     # sin tag/lista y fuera de los listados de setters.
+    slug_landing = data.get('funnel')
     if data.get('funnel'):
         from calendario.funnels.models import FunnelForm
         ff = FunnelForm.objects.filter(key=data['funnel']).only('slug').first()
@@ -148,6 +149,9 @@ def register_lead(request):
     lead = Lead.objects.create(**fields)
     evento = 'LeadLanzamiento' if es_lead_de_lanzamiento(lead) else 'Lead'
     registrar_conversion(request, lead.event_id, get_school_code(lead), evento, lead.marketing_permitido)
+    if data.get('visita_landing'):
+        from calendario.funnels import editor_landing
+        editor_landing.registrar_conversion(data['visita_landing'], slug_landing, lead.school)
 
     return JsonResponse({'status': 'ok', 'id': lead.id})
 

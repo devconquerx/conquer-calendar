@@ -55,6 +55,8 @@ class ListaDePaginasView(RequierePermisoMixin, TemplateView):
 
     def get_context_data(self, **kwargs):
         ctx = super().get_context_data(**kwargs)
+        from .editor_landing import landings
+        ctx['landings'] = landings()
         filas = {f.clave: f for f in ContenidoDeEvento.objects.all()}
         # El orden es el del registro, que es el de la tabla de /funnels/.
         ctx['paginas'] = [
@@ -243,6 +245,10 @@ def subir_imagen(request, clave):
     días) sin tener que purgarla.
     """
     _fila_o_404(clave)
+    return guardar_imagen(request, clave)
+
+
+def guardar_imagen(request, clave):
     archivo = request.FILES.get('archivo')
     if not archivo:
         return JsonResponse({'ok': False, 'mensaje': 'No ha llegado ningún fichero.'}, status=400)
