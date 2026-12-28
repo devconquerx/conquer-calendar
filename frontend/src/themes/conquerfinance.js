@@ -145,12 +145,6 @@ const paperCssVars = {
   ...(FI_PIXEL_STYLE ? {} : { '--theme-btn-clip': 'none' }),
 }
 
-// Copy por defecto de la página de vídeo (compartido entre el renderer hexboard
-// y el override paperboard). En la práctica lo pisa config['video'] de la BD.
-const VIDEO_SUBTITLE = '· VÍDEO DE 15 MINUTOS ·'
-const VIDEO_TITLE =
-  '<strong>Genera un sueldo mensual</strong> gracias al Trading <strong>en menos de 7 semanas</strong>, sin invertir tu propio capital'
-
 export default {
   id: 'conquerfinance',
   // Sistema de diseño de Finance: blanco + patrón hexagonal + acento azul.
@@ -238,11 +232,6 @@ export default {
     accent: paperAccent,
     video: {
       ...legal.video,
-      // El copy sigue siendo el de Finance (config['video'] de la BD lo pisa;
-      // esto es solo el fallback). Los tokens visuales quedan los de Legal,
-      // con el glow del player en verde de marca.
-      subtitle: VIDEO_SUBTITLE,
-      title: VIDEO_TITLE,
       glow: '0 2px 20px 6px rgba(116,205,45,0.35)',
       // El logo de Finance es horizontal (el de Legal es un lockup vertical):
       // mismos anchos que usaba la navbar hex.
@@ -362,8 +351,6 @@ export default {
   // y CTA en gradiente pill (85px). El copy puede sobreescribirse por
   // config['video'] (subtitle/title).
   video: {
-    subtitle: VIDEO_SUBTITLE,
-    title: VIDEO_TITLE,
     pageBg: '#333333',
     navBorder: '#4f4f4f',
     kickerColor: '#345bb8',

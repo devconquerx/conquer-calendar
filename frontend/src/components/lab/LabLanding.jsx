@@ -22,7 +22,7 @@ import { LAB_CARD as CARD, LAB_H1, LabPage, LabLogoBar, LabTag, LabTorn, LabFoot
 export default function LabLanding({ school, program, region, formConfig, theme, instructor, disclaimer, nextUrl, funnelSlug, videoEnabled }) {
   const lab = theme.lab
   const footer = theme.footer || {}
-  const landing = formConfig?.landing || formConfig?.welcome || {}
+  const landing = formConfig?.landing || {}
   const bullets = landing.bullets || []
   const brand = footer.copyrightBrand || 'Conquer'
   // El formulario se pinta con la rama `lab` de LandingForm.

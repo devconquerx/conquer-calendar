@@ -8,7 +8,7 @@ const DEFAULT_BULLETS = [
 ]
 
 export default function BulletPoints({ formConfig, theme }) {
-  const landing = formConfig?.landing || formConfig?.welcome || {}
+  const landing = formConfig?.landing || {}
   const bullets = landing.bullets || DEFAULT_BULLETS
   const t = theme.landing.bullets
   const isPaper = !!theme.paperboard

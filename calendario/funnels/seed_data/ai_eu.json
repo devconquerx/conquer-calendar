@@ -266,12 +266,9 @@
       "videoUrls": [
         "https://vslconquerx.b-cdn.net/conquerblocks/conquerblocks-spain-2025-compress.mp4"
       ],
-      "buttonPercent": 75
-    },
-    "welcome": {
-      "title": "Sesión de Consultoría | Desarrollo Full Stack",
-      "buttonText": "Comenzar",
-      "description": "Déjanos saber un poco más acerca de ti antes de continuar. Este formulario solo te llevará 20 segundos y, al final del mismo, te mostraremos nuestro calendario para agendar una cita."
+      "buttonPercent": 75,
+      "title": "Descubre una nueva profesión con la que asegurar tu futuro económico, tener siempre trabajo, un muy buen salario y no tener un techo en tu carrera profesional",
+      "subtitle": "Vídeo de 15 minutos"
     }
   },
   "score_ranges": [

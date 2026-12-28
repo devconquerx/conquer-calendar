@@ -69,10 +69,19 @@ class EditorLandingTest(TestCase):
         self.assertEqual(self.f.config['landing']['disclaimer'], ['Aviso privado', 'Segundo párrafo'])
         self.assertEqual(self.f.config['blocks'], original['blocks'])
 
+    def test_no_se_envia_welcome_ni_con_config_antigua(self):
+        self.f.config['welcome'] = {'title': 'Texto heredado privado'}
+        self.f.save()
+        for url in (self.url, '/conquer-blocks/video-clase-eu/', self.base + 'video/preview/'):
+            respuesta = self.client.get(url)
+            self.assertNotContains(respuesta, 'Texto heredado privado')
+            self.assertEqual(respuesta.context['funnel_config']['blocks'], self.f.config['blocks'])
+
     def test_video_independiente_de_landing_y_experimentos(self):
         self.enviar('publicar', 'B', title='Experimento')
         self.client.force_login(_usuario('copy@test.com', 'contenido_eventos.ver', 'contenido_eventos.editar'))
         video = {'videoUrls': ['principal'], 'altVideoUrls': ['alternativa'], 'buttonPercent': 70,
+                 'subtitle': 'Vídeo de 15 minutos', 'title': 'Original',
                  'buttonUrl': 'https://example.org'}
         self.f.config['video'] = video
         self.f.save()

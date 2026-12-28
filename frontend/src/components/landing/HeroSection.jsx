@@ -1,9 +1,9 @@
 import { safeHtml } from '../../lib/sanitize'
 
 export default function HeroSection({ formConfig, theme }) {
-  const landing = formConfig?.landing || formConfig?.welcome || {}
+  const landing = formConfig?.landing || {}
   const subtitle = landing.subtitle || ''
-  const title = landing.title || 'Sesion de Consultoria Gratuita'
+  const title = landing.title
   const description = landing.description || ''
   const t = theme.landing.hero
   const isPaper = !!theme.paperboard

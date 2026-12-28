@@ -17,11 +17,9 @@ const GLOW = '0 56px 60px 0 color-mix(in srgb, var(--lab-middle) 20%, transparen
 
 export default function LabVideoPage({ theme, video, urls, pct, showButton, onShowButton, onProgress, goToStepForm, school, hideFooter = false }) {
   const lab = theme.lab
-  const v = theme.video || {}
   const footer = theme.footer || {}
   const brand = footer.copyrightBrand || 'Conquer'
-  const subtitle = video.subtitle || v.subtitle || ''
-  const title = video.title || v.title || ''
+  const { subtitle, title } = video
   const buttonText = video.buttonText || 'Agendar sesión de consultoría gratuita'
 
   return (

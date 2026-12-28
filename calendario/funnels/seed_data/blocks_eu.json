@@ -262,13 +262,12 @@
       "description": "... aunque no tengas conocimientos previos de tecnología, ni te consideres una persona técnica"
     },
     "video": {
-      "videoUrls": ["https://vslconquerx.b-cdn.net/conquerblocks/conquerblocks-spain-2025-compress.mp4"],
-      "buttonPercent": 75
-    },
-    "welcome": {
-      "title": "Sesión de Consultoría | Desarrollo Full Stack",
-      "buttonText": "Comenzar",
-      "description": "Déjanos saber un poco más acerca de ti antes de continuar. Este formulario solo te llevará 20 segundos y, al final del mismo, te mostraremos nuestro calendario para agendar una cita."
+      "videoUrls": [
+        "https://vslconquerx.b-cdn.net/conquerblocks/conquerblocks-spain-2025-compress.mp4"
+      ],
+      "buttonPercent": 75,
+      "title": "Descubre una <strong>nueva profesión</strong> que se puede ejercer <strong>en remoto</strong> y cómo aprenderla desde cero",
+      "subtitle": "Vídeo de 18 minutos"
     }
   },
   "score_ranges": [

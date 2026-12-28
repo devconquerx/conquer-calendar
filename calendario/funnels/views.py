@@ -732,6 +732,8 @@ def _spa_render(request, funnel, stage, escuela=None, region=None, *, preview=Fa
     region = region or (funnel.region if funnel else '')
     base = _base_path(request)
     cfg = dict((funnel.config if funnel else None) or {})
+    # El formulario usa blocks[].attributes, no el antiguo copy de registro.
+    cfg.pop('welcome', None)
     if preview:
         cfg['editorPreview'] = True
     elif stage == 'landing' and funnel and request.method == 'GET' and funnel.edicion_landing:
@@ -952,7 +954,7 @@ class FunnelStatusView(View):
     """Panel de estado de los funnels.
 
     Lista cada escuela×región registrada con su estado (activo, ¿tiene landing?,
-    ¿welcome?, ¿vídeo?) y enlaces directos a su landing, página de vídeo y
+    ¿vídeo?) y enlaces directos a su landing, página de vídeo y
     StepForm. Herramienta interna para ver de un vistazo qué tiene implementado
     cada funnel. Disponible en /funnels/ (y vía el proxy en /preview/funnels/).
     """
@@ -1007,7 +1009,6 @@ class FunnelStatusView(View):
                 'activo': f.activo,
                 'solo_stepform': solo_stepform,
                 'has_landing': 'landing' in cfg,
-                'has_welcome': 'welcome' in cfg,
                 'has_video': tiene_video,
                 'landing_url': landing,
                 'video_url': video,

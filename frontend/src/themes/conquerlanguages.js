@@ -172,9 +172,6 @@ export default {
   // Página de vídeo (VSL paperboard) — misma estructura que Blocks y Legal con
   // el copy de Languages. Los textos pueden venir de config['video'] en BD.
   video: {
-    subtitle: 'Vídeo gratis de 15 minutos',
-    title:
-      'Aprende a <strong>hablar inglés fluido</strong> y a entender a los nativos estés donde estés, con un método dinámico que te <strong>garantiza un nivel B2</strong> en 90 días',
     badgeColor: '#0f172a',
     titleColor: '#0f172a',
     titleSize: 'text-2xl md:text-[30px]',

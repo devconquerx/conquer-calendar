@@ -59,7 +59,6 @@ export default function VideoPage({ school, region, formConfig, videoUrls, butto
      donde diga la config y el recorrido termina ahí (no hay prellamada ni
      reserva detrás). Sin `buttonText`, el rótulo de siempre. */
   const ctaUrl = video.buttonUrl || ''
-  const landing = formConfig?.landing || formConfig?.welcome || {}
 
   // Email para el tracking de progreso (viene como query param desde la landing).
   // `search` lo inyecta el entry SSR; en CSR cae a window.location.search.
@@ -190,18 +189,17 @@ export default function VideoPage({ school, region, formConfig, videoUrls, butto
           </div>
         )}
 
-        {/* Titular (de la landing, si existe) */}
-        {(landing.subtitle || landing.title) && (
+        {(video.subtitle || video.title) && (
           <div className="text-center mb-5 animate-fade-in">
-            {landing.subtitle && (
+            {video.subtitle && (
               <p className="text-sm font-medium uppercase tracking-wide mb-2 text-orange-400">
-                {landing.subtitle}
+                {video.subtitle}
               </p>
             )}
-            {landing.title && (
+            {video.title && (
               <h1
                 className="max-w-[760px] mx-auto text-xl md:text-2xl font-medium leading-[1.15] text-white"
-                dangerouslySetInnerHTML={safeHtml(landing.title)}
+                dangerouslySetInnerHTML={safeHtml(video.title)}
               />
             )}
           </div>
@@ -238,8 +236,7 @@ export default function VideoPage({ school, region, formConfig, videoUrls, butto
    (0 en móvil) · CTA con mt 2rem / mb 3rem · sin footer visible. */
 function HexVideoPage({ assets, video, urls, pct, showButton, onShowButton, onProgress, goToStepForm, theme, school }) {
   const v = theme.video || {}
-  const subtitle = video.subtitle || v.subtitle || '· VÍDEO DE 15 MINUTOS ·'
-  const title = video.title || v.title || ''
+  const { subtitle, title } = video
   const glow = v.glow || '0 2px 20px 6px rgba(127,193,255,0.28)'
   const headerLogo = assets.logoInverted || assets.logo
 
@@ -298,13 +295,10 @@ function HexVideoPage({ assets, video, urls, pct, showButton, onShowButton, onPr
    cabecera clara (paperboard #FAFAFA) con logo, badge pill y H1; transición de
    papel rasgado hacia una zona negra con retícula (grid) donde vive el video
    con glow de marca y el CTA pixelado; cierre con otra transición rasgada y
-   footer claro con logo y píxeles decorativos. El acento (naranja Blocks / azul
-   Legal) y los textos salen del tema; `config['video']` puede sobreescribirlos. */
+   footer claro con logo y píxeles decorativos. El tema solo define el diseño. */
 function PaperboardVideoPage({ assets, video, urls, pct, showButton, onShowButton, onProgress, goToStepForm, theme, school, hideFooter = false, preview }) {
   const v = theme.video || {}
-  // Textos del hero: prioridad a config['video'], luego tokens del tema.
-  const subtitle = video.subtitle || v.subtitle || 'Vídeo'
-  const title = video.title || v.title || ''
+  const { subtitle, title } = video
   const badgeColor = v.badgeColor || '#0f172a'
   const titleColor = v.titleColor || '#0f172a'
   const titleSize = v.titleSize || 'text-2xl md:text-[32px]'

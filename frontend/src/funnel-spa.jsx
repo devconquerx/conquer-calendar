@@ -11,7 +11,7 @@ import './funnel.css'
 const container = document.getElementById('funnel-root')
 const d = container.dataset
 
-// FunnelForm.config (landing/welcome/video/...) embebido por el backend.
+// FunnelForm.config (landing/video/...) embebido por el backend.
 let formConfig = {}
 try {
   const el = document.getElementById('funnel-config')

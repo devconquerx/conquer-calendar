@@ -182,12 +182,9 @@
       "videoUrls": [
         "https://vslconquerx.b-cdn.net/conquerblocks/VSL%20Corta%20Conquer%20Blocks%20-%20H264.mp4"
       ],
-      "buttonPercent": 75
-    },
-    "welcome": {
-      "title": "Sesión de Consultoría | Desarrollo Full Stack",
-      "buttonText": "Comenzar",
-      "description": "Déjanos saber un poco más acerca de ti antes de continuar. Este formulario solo te llevará 20 segundos y, al final del mismo, te mostraremos nuestro calendario para agendar una cita."
+      "buttonPercent": 75,
+      "title": "Aprende desde cero a ser <strong>Desarrollador de Software con IA</strong>: el método, paso a paso",
+      "subtitle": "Presentación de 10 minutos"
     }
   },
   "score_ranges": [

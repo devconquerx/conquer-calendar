@@ -224,10 +224,13 @@
       },
       "description": "*Solo para dueños de negocios online facturando al menos 10k/mes*"
     },
-    "welcome": {
-      "title": "Sesión de Consultoría | Conquer Legal",
-      "buttonText": "Comenzar",
-      "description": "Déjanos saber un poco más acerca de ti antes de continuar. Este formulario solo te llevará 20 segundos y, al final del mismo, te mostraremos nuestro calendario para agendar una cita."
+    "video": {
+      "videoUrls": [
+        "https://vslconquerx.b-cdn.net/Conquerlegal/Conquer%20Legal%20VSL%20-%20V1%20-%20WEB-1080p-h264.mp4"
+      ],
+      "buttonPercent": 75,
+      "title": "Los <strong>negocios online</strong> no se destruyen por la falta de ventas...<br/>se destruyen porque crecen más rápido que la estructura que los sostiene",
+      "subtitle": "Presentación exclusiva de 10 minutos"
     }
   },
   "score_ranges": [

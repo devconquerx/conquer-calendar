@@ -45,6 +45,18 @@ const CONFIG = {
 const URLS = { landing: '/l', video: '/v', stepform: '/s', confirmation: '/c' }
 
 describe('render de todas las etapas de todos los funnels', () => {
+  it('no recupera textos de welcome ni del tema cuando falta el titular publicado', () => {
+    for (const escuela of ['conquer-finance', 'conquer-languages']) {
+      for (const stage of ['landing', 'video']) {
+        const html = render({
+          escuela, stage, slug: escuela.slice(8) + '-eu', region: 'eu', urls: URLS, search: '',
+          formConfig: { welcome: { title: 'TEXTO RETIRADO' }, video: CONFIG.video },
+        })
+        expect(html).not.toMatch(/TEXTO RETIRADO|garantiza un nivel B2|Genera un sueldo mensual/)
+      }
+    }
+  })
+
   for (const f of FUNNELS) {
     for (const stage of ETAPAS) {
       it(`${f.slug} · ${stage}`, () => {

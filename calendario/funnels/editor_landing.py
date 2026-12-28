@@ -90,28 +90,10 @@ SECCIONES_VIDEO = {'Página de vídeo': {
     'subtitle': 'Etiqueta sobre el título', 'title': 'Titular', 'buttonText': 'Texto del botón',
 }}
 
-# Textos de theme.video cuando el funnel no los sobrescribe en config.video.
-TEXTOS_VIDEO = {
-    'conquer-blocks': ('Vídeo de 15 minutos',
-                       'Descubre una nueva profesión con la que asegurar tu futuro económico, tener siempre '
-                       'trabajo, un muy buen salario y no tener un techo en tu carrera profesional'),
-    'conquer-languages': ('Vídeo gratis de 15 minutos',
-                          'Aprende a <strong>hablar inglés fluido</strong> y a entender a los nativos estés donde '
-                          'estés, con un método dinámico que te <strong>garantiza un nivel B2</strong> en 90 días'),
-    'conquer-legal': ('Presentación exclusiva de 10 minutos',
-                      'Los <strong>negocios online</strong> no se destruyen por la falta de ventas...<br/>'
-                      'se destruyen porque crecen más rápido que la estructura que los sostiene'),
-    'conquer-finance': ('· VÍDEO DE 15 MINUTOS ·',
-                        '<strong>Genera un sueldo mensual</strong> gracias al Trading '
-                        '<strong>en menos de 7 semanas</strong>, sin invertir tu propio capital'),
-}
-
 
 def valores_video(f):
     video = f.config['video']
-    marca = 'conquer-blocks' if f.escuela == 'conquer-ai' else f.escuela
-    subtitulo, titulo = TEXTOS_VIDEO.get(marca, ('Vídeo', ''))
-    return {'subtitle': video.get('subtitle') or subtitulo, 'title': video.get('title') or titulo,
+    return {'subtitle': video.get('subtitle') or '', 'title': video.get('title') or '',
             'buttonText': video.get('buttonText') or 'Agendar Sesión de Consultoría Gratuita'}
 
 

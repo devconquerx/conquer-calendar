@@ -80,7 +80,7 @@ export default function LandingForm({ program, region, formConfig, school, theme
   const isLab = theme.design === 'lab'
   const accent = theme.accent || {}
 
-  const landing = formConfig?.landing || formConfig?.welcome || {}
+  const landing = formConfig?.landing || {}
   const buttonText = landing.buttonText || 'Ver video gratis'
 
   // Check opcional "Envíame la repetición por WhatsApp". Al marcarlo se revela el

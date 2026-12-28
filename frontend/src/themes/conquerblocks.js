@@ -97,9 +97,6 @@ export default {
   // Página de vídeo (VSL paperboard). Tokens medidos en producción; los textos
   // pueden sobreescribirse desde FunnelForm.config['video'].
   video: {
-    subtitle: 'Vídeo de 15 minutos',
-    title:
-      'Descubre una nueva profesión con la que asegurar tu futuro económico, tener siempre trabajo, un muy buen salario y no tener un techo en tu carrera profesional',
     badgeColor: '#0f172a', // borde y texto del badge sobre la cabecera crema
     titleColor: '#0f172a',
     titleSize: 'text-base md:text-[32px]',

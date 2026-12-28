@@ -26,7 +26,7 @@ export default function Landing({ school, program, region, formConfig, nextUrl, 
   const isPaper = !!theme.paperboard
   const assets = theme.assets
 
-  const landing = formConfig?.landing || formConfig?.welcome || {}
+  const landing = formConfig?.landing || {}
   const instructor = landing.instructor
   const disclaimer = landing.disclaimer
 
@@ -73,7 +73,7 @@ export default function Landing({ school, program, region, formConfig, nextUrl, 
 function PaperboardLanding({ school, program, region, formConfig, theme, assets, instructor, disclaimer, nextUrl, funnelSlug, videoEnabled }) {
   const accent = theme.accent || {}
   const footer = theme.footer || {}
-  const landing = formConfig?.landing || formConfig?.welcome || {}
+  const landing = formConfig?.landing || {}
   const contactLine = landing.contactLine != null
     ? ` ${landing.contactLine}`
     : landing.disclaimerContact !== false && footer.contactEmail

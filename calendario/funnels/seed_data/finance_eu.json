@@ -243,46 +243,36 @@
       "label.button.submitting": "Enviando...",
       "label.button.enterHint": "presiona"
     },
-    "welcome": {
-      "title": "La persona promedio que aplicó el método que estás a punto de descubrir, <strong>consiguió los siguientes resultados</strong> tras 7 semanas de aprendizaje",
-      "bullets": [
-        "Un ingreso promedio de <strong>3,773 euros al mes*</strong> operando en los mercados financieros",
-        "Reducir al <strong>0%</strong> la probabilidad de perder dinero invirtiendo*, gracias a un nuevo tipo de trading que no requiere de arriesgar tu propio capital",
-        "Y poder construir a largo plazo una cartera en acciones, fondos, e inmuebles, que le permite crear una <strong>futura libertad financiera</strong>"
-      ],
-      "subtitle": "Vídeo gratis de 15 minutos",
-      "buttonText": "Ver vídeo gratis",
-      "description": "¡Atención! Este método no requiere de conocimientos previos. Si quieres descubrir de forma inmediata el método, rellena el formulario de abajo y haz click en \"VER VÍDEO GRATIS\""
-    },
     "landing": {
-      "subtitle": "· VÍDEO <strong>GRATIS</strong> DE 15 MINUTOS ·",
-      "title": "La persona promedio que aplicó el método que estás a punto de descubrir, <strong>consiguió los siguientes resultados</strong> tras 7 semanas de aprendizaje",
-      "description": "¡Atención! Este método no requiere de conocimientos previos. Si quieres descubrir de forma inmediata el método, rellena el formulario de abajo y haz click en \"VER VÍDEO GRATIS\"",
+      "title": "Descubre cómo crear una <strong>segunda fuente de ingresos</strong> con el trading, operando con el <strong>capital de una empresa de fondeo</strong> y no con el tuyo*",
       "bullets": [
-        "Un ingreso promedio de <strong>3,773 euros al mes*</strong> operando en los mercados financieros",
-        "Reducir al <strong>0%</strong> la probabilidad de perder dinero invirtiendo*, gracias a un nuevo tipo de trading que no requiere de arriesgar tu propio capital",
-        "Y poder construir a largo plazo una cartera en acciones, fondos, e inmuebles, que le permite crear una <strong>futura libertad financiera</strong>"
+        "<strong>El capital lo pone una empresa de fondeo:</strong> tú operas su cuenta y te quedas con una parte de los beneficios, según sus condiciones.",
+        "Para conseguir esa cuenta hay que superar una prueba. La mayoría no la pasa, y <strong>por eso es importante formarte con un método</strong>.",
+        "Descubre cómo reinvertir los beneficios que consigas en acciones, fondos e inmuebles, para construir <strong>patrimonio a largo plazo</strong>."
       ],
+      "subtitle": "· VÍDEO <strong>GRATIS</strong> DE 17 MINUTOS ·",
       "buttonText": "VER VÍDEO GRATIS",
       "disclaimer": [
-        "* En un estudio realizado en un grupo de 400 personas de edad media, ese fue el ingreso mensual conseguido tras 7 semanas de estudio del método.",
-        "** El método está basado en una estrategia donde el alumno no invierte su propio capital, sino que aprende a capitalizarse para operar con capital de terceros, de ahí que no exista la probabilidad de que el alumno pierda su propio capital.",
-        "* El curso y la clase son únicamente educativos e informativos. No constituyen asesoramiento financiero ni laboral. Los resultados no están garantizados y pueden variar según cada persona."
+        "* La empresa de fondeo da la cuenta a quien supera su prueba. Si superas su límite de pérdidas, pierdes la cuenta y lo que pagaste por la prueba. Tenemos acuerdos con algunas de estas empresas y podemos recibir una comisión si contratas con ellas.",
+        "Conquer Finance es una escuela de trading e inversión. Te enseñamos a hacer trading con el objetivo de obtener una cuenta fondeada, no a operar con tu propio capital. No garantizamos rentabilidad ni ganancias en ningún programa.",
+        "El trading y la inversión conllevan riesgo y los resultados pasados no garantizan resultados futuros. Los resultados de nuestros alumnos dependen de su dedicación, su experiencia y las condiciones del mercado. El contenido es formativo y no constituye asesoramiento financiero ni una recomendación de inversión. Este sitio no pertenece a Meta, Google ni TikTok, ni está avalado por ellos."
       ],
       "instructor": {
         "name": "Félix Fuertes",
         "role": "",
         "imageUrl": "https://cdn.prod.website-files.com/66fa7f848e37dcc492c20064/66fa7f848e37dcc492c2012f_felix_1.avif",
-        "description": "Félix es inversor profesional y CEO de Conquer Finance. Con el método que te presentará en el vídeo gratis, ha ayudado a más de <strong>2000 personas a vivir del trading sin poner su capital en riesgo</strong> gracias al método <em>\"Trading sin Riesgo\"</em>."
-      }
+        "description": "Félix es CEO de Conquer Finance y lleva 15 años en el mundo del trading y la inversión. <strong>Más de 4.000 estudiantes</strong> han confiado en el método que te presentará en el vídeo gratis para <strong>aprender a operar</strong>."
+      },
+      "consentText": "Al dejarnos tus datos, aceptas que te enviemos el acceso al vídeo y comunicaciones comerciales por email y WhatsApp. Puedes darte de baja cuando quieras.",
+      "description": "Puedes empezar desde cero y es compatible con tu trabajo. Lo que sí hace falta es método, constancia y saber gestionar el riesgo."
     },
     "video": {
       "videoUrls": [
         "https://vslconquerx.b-cdn.net/fi/vsl-cf-2025-compress.mp4"
       ],
       "buttonPercent": 75,
-      "subtitle": "· VÍDEO DE 15 MINUTOS ·",
-      "title": "<strong>Genera un sueldo mensual</strong> gracias al Trading <strong>en menos de 7 semanas</strong>, sin invertir tu propio capital"
+      "subtitle": "· VÍDEO DE 17 MINUTOS ·",
+      "title": "Descubre cómo crear una <strong>segunda fuente de ingresos</strong> con el trading, operando con el <strong>capital de una empresa de fondeo</strong> y no con el tuyo"
     }
   },
   "score_ranges": [

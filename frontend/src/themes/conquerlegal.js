@@ -98,9 +98,6 @@ export default {
   // Página de vídeo (VSL paperboard) — misma estructura que Conquer Blocks pero
   // con acento azul y copy de Legal. Los textos pueden venir de config['video'].
   video: {
-    subtitle: 'Presentación exclusiva de 10 minutos',
-    title:
-      'Los <strong>negocios online</strong> no se destruyen por la falta de ventas...<br/>se destruyen porque crecen más rápido que la estructura que los sostiene',
     badgeColor: '#0f172a',
     titleColor: '#0f172a',
     titleSize: 'text-2xl md:text-[30px]',
