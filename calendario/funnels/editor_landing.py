@@ -20,7 +20,8 @@ from django.views.generic import TemplateView
 from calendario.permisos.decorators import requiere_permiso
 from calendario.permisos.mixins import RequierePermisoMixin
 
-from .models import FunnelForm, VisitaLanding
+from .ab_tests import landing_ocupada, tests_funnel
+from .models import FunnelForm, PruebaLanding, VisitaLanding
 from .views import _landing_url, _spa_render
 
 logger = logging.getLogger(__name__)
@@ -70,8 +71,13 @@ MARCAS = {
 
 
 def landings():
-    return [f for f in FunnelForm.objects.filter(activo=True).order_by('escuela', 'slug')
-            if isinstance((f.config or {}).get('landing'), dict)]
+    filas = []
+    for f in FunnelForm.objects.filter(activo=True).order_by('escuela', 'slug'):
+        if isinstance((f.config or {}).get('landing'), dict):
+            f.tests_ab = tests_funnel(f)
+            f.landing_ocupada = landing_ocupada(f.slug)
+            filas.append(f)
+    return filas
 
 
 def obtener(slug, variante, bloquear=False):
@@ -173,6 +179,8 @@ class Editor(RequierePermisoMixin, TemplateView):
             'fila': {'hay_cambios_sin_publicar': not estado.get('activa') and bool(estado.get(variante))},
             'puede_editar': editar and not estado.get('activa'), 'gestionar': editar,
             'activa': estado.get('activa'), 'revision': revision(f),
+            'tests_ab': tests_funnel(f), 'ocupada': landing_ocupada(slug),
+            'codigos': estado.get('codigos'),
             'resultados': estadisticas(estado.get('prueba')),
             'url_preview': reverse('panel_contenido:preview', args=args),
             'url_publica': base + _landing_url(f.escuela, f.region, slug=slug)
@@ -235,6 +243,9 @@ def modificar(request, slug, variante, accion):
                                 status=409)
         if bool(estado.get('activa')) != (accion == 'finalizar'):
             return JsonResponse({'mensaje': 'Comprueba el estado de la prueba A/B.'}, status=409)
+        if accion == 'publicar' and variante == 'B' and landing_ocupada(slug):
+            return JsonResponse({'mensaje': 'Ya hay un test de landing activo que utiliza Lead.utm_form_variant.'},
+                                status=409)
         campos = ['edicion_landing', 'actualizado_en']
         if accion == 'descartar':
             estado.pop(variante, None)
@@ -267,7 +278,8 @@ def modificar(request, slug, variante, accion):
                 return JsonResponse({'mensaje': 'Publica o descarta el borrador A y diferencia B de A.'},
                                     status=400)
             else:
-                estado.update(B=cambios, prueba=str(uuid.uuid4()), activa=True)
+                prueba = PruebaLanding.objects.create(slug=f.slug, escuela=f.escuela)
+                estado.update(B=cambios, prueba=str(prueba.prueba), codigos=prueba.codigos, activa=True)
         if 'config' in campos or accion == 'publicar':
             estado.update(fecha=timezone.now().isoformat(), autor=request.user.pk)
         f.edicion_landing = estado
@@ -276,9 +288,9 @@ def modificar(request, slug, variante, accion):
 
 
 def asignar(funnel, cfg):
-    """Reparto por carga, independiente de utm_form_variant y sin cookies."""
+    """El navegador solo devuelve el identificador de carga; el código se resuelve al crear el lead."""
     estado = funnel.edicion_landing or {}
-    if not estado.get('activa'):
+    if not estado.get('activa') or landing_ocupada(funnel.slug):
         return
     variante = choice(('A', 'B'))
     try:
@@ -292,9 +304,9 @@ def asignar(funnel, cfg):
     cfg['visitaLanding'] = str(visita.pk)
 
 
-def registrar_conversion(visita, slug, escuela):
-    """El navegador devuelve el identificador aleatorio de la carga, nunca la variante."""
-    if not isinstance(visita, str) or not slug:
+def preparar_conversion(visita, slug, campos):
+    """Resuelve antes del post_save que encola el envío a CRM, incluso si ya cerraron el test."""
+    if not isinstance(visita, str) or not slug or landing_ocupada(slug):
         return
     try:
         identificador = uuid.UUID(visita)
@@ -302,11 +314,22 @@ def registrar_conversion(visita, slug, escuela):
         return
     try:
         with transaction.atomic():
-            prueba = FunnelForm.objects.filter(
-                slug=slug, escuela=escuela, edicion_landing__activa=True,
-            ).values_list('edicion_landing__prueba', flat=True).first()
+            carga = VisitaLanding.objects.filter(pk=identificador).first()
+            if not carga:
+                return
+            prueba = PruebaLanding.objects.filter(
+                prueba=carga.prueba, slug=slug, escuela=campos.get('school'),
+            ).first()
             if prueba:
-                VisitaLanding.objects.filter(pk=identificador, prueba=prueba, convertida=False).update(
-                    convertida=True)
+                campos['utm_form_variant'] = prueba.codigos[carga.variante]
+                return carga
     except DatabaseError:
-        logger.exception('No se pudo medir la conversión A/B de %s', slug)
+        logger.exception('No se pudo identificar la visita A/B')
+
+
+def registrar_conversion(carga):
+    try:
+        with transaction.atomic():
+            VisitaLanding.objects.filter(pk=carga.pk, convertida=False).update(convertida=True)
+    except DatabaseError:
+        logger.exception('No se pudo medir la conversión A/B')

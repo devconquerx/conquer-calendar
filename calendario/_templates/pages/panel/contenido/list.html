@@ -21,12 +21,16 @@
                 <td class="ps-6 fw-semibold">{{ f.escuela }}</td>
                 <td>{{ f.slug }} <span class="text-muted ms-2">{{ f.nombre }}</span></td>
                 <td>
-                    {% if f.edicion_landing.activa %}<span class="badge badge-light-success">A/B en curso</span>
-                    {% elif f.edicion_landing.A or f.edicion_landing.B %}<span class="badge badge-light-warning">Borrador</span>
-                    {% else %}<span class="badge badge-light">Publicada</span>{% endif %}
+                    {% include 'pages/panel/contenido/_tests_ab.html' with pruebas=f.tests_ab only %}
+                    {% if not f.edicion_landing.activa %}
+                        {% if f.edicion_landing.A or f.edicion_landing.B %}<span class="badge badge-light-warning">Borrador</span>
+                        {% elif not f.tests_ab %}<span class="badge badge-light">Publicada</span>{% endif %}
+                    {% endif %}
                 </td>
                 <td class="text-end pe-6">
-                    <a class="btn btn-sm btn-light me-2" href="{% url 'panel_contenido:landing' f.slug 'B' %}">Prueba A/B</a>
+                    {% if not f.landing_ocupada %}
+                    <a class="btn btn-sm btn-light me-2" href="{% url 'panel_contenido:landing' f.slug 'B' %}">{% if f.edicion_landing.activa %}Ver prueba{% else %}Prueba A/B{% endif %}</a>
+                    {% endif %}
                     <a class="btn btn-sm btn-primary" href="{% url 'panel_contenido:landing' f.slug 'A' %}">Editar landing</a>
                 </td>
             </tr>

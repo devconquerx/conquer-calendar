@@ -1,8 +1,7 @@
 """Tests A/B activos del funnel — para listarlos en el panel /funnels/.
 
-El registro que MANDA vive en el front (`frontend/src/lib/formVariant.js`): es
-el navegador quien asigna la variante y la persiste en localStorage. Esto es un
-espejo en Python, solo para poder pintarlos en el panel sin ejecutar JS.
+TESTS_AB refleja los experimentos de `frontend/src/lib/formVariant.js`.
+Los del editor se añaden desde la BD. Solo puede haber uno por funnel y entidad.
 
 Para que no se separen, `tests/funnels/test_ab_panel.py` lee el fichero JS,
 extrae sus experimentos y falla si no coinciden con esta lista.
@@ -51,6 +50,16 @@ TESTS_AB = [
 ]
 
 
+def codigo_funnel(slug):
+    from calendario.leads.views import _FUNNEL_SLUG_TO_CRM_CODE
+    return _FUNNEL_SLUG_TO_CRM_CODE.get(slug, slug)
+
+
+def landing_ocupada(slug):
+    codigo = codigo_funnel(slug)
+    return any(f == codigo and entidad == LEAD for f, entidad, *_ in TESTS_AB)
+
+
 def tests_para_panel():
     """Los tests en el formato que consume la plantilla del panel."""
     return [
@@ -63,3 +72,19 @@ def tests_para_panel():
         }
         for funnel, entidad, prueba, a, b in TESTS_AB
     ]
+
+
+def tests_funnel(funnel):
+    """Una fila por destino: el vídeo nunca ocupa el campo de la landing."""
+    codigo = codigo_funnel(funnel.slug)
+    filas = [t for t in tests_para_panel() if t['funnel'] == codigo]
+    estado = funnel.edicion_landing or {}
+    if estado.get('activa') and not landing_ocupada(funnel.slug):
+        codigos = estado.get('codigos', {})
+        filas.append({
+            'funnel': codigo, 'entidad': LEAD, 'prueba': 'Contenido de la landing',
+            'a_etiqueta': 'Principal', 'b_etiqueta': 'Alternativa',
+            'a_codigo': codigos.get('A', '—'), 'b_codigo': codigos.get('B', '—'),
+            'editor': True,
+        })
+    return filas

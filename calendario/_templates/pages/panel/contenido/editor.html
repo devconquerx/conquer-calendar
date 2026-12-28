@@ -100,7 +100,7 @@
     <button type="button" class="btn btn-sm btn-light" id="ct-descartar"
             {% if not fila.hay_cambios_sin_publicar %}disabled{% endif %}>Descartar borrador</button>
     <button type="button" class="btn btn-sm btn-light-primary" id="ct-guardar">Guardar borrador</button>
-    <button type="button" class="btn btn-sm btn-primary" id="ct-publicar">{% if variante == 'B' %}Iniciar prueba A/B{% else %}Publicar{% endif %}</button>
+    <button type="button" class="btn btn-sm btn-primary" id="ct-publicar" {% if variante == 'B' and ocupada %}disabled{% endif %}>{% if variante == 'B' %}Iniciar prueba A/B{% else %}Publicar{% endif %}</button>
     {% elif activa and gestionar %}
     <button type="button" class="btn btn-sm btn-primary" id="ct-finalizar">Finalizar y dejar {{ variante }}</button>
     {% else %}
@@ -111,6 +111,12 @@
 
 {% if variante %}
 <div class="card card-body py-4 mb-5">
+  {% include 'pages/panel/contenido/_tests_ab.html' with pruebas=tests_ab only %}
+  {% if ocupada %}
+    <p class="fs-7 my-2">Ya hay una prueba de landing en el navegador. No se puede iniciar otra en este funnel. Los cambios en A afectan a ambas variantes actuales.</p>
+  {% elif not activa %}
+    <p class="fs-7 my-2">Al iniciar la prueba se reservan dos códigos nuevos para <code>Lead.utm_form_variant</code>. Los tests de vídeo se guardan por separado en Prellamada.</p>
+  {% endif %}
   <div class="d-flex align-items-center flex-wrap gap-3">
     <a class="btn btn-sm {% if variante == 'A' %}btn-primary{% else %}btn-light{% endif %}" href="{% url 'panel_contenido:landing' pagina.slug 'A' %}">A · Principal</a>
     <a class="btn btn-sm {% if variante == 'B' %}btn-primary{% else %}btn-light{% endif %}" href="{% url 'panel_contenido:landing' pagina.slug 'B' %}">B · Alternativa</a>
@@ -118,8 +124,8 @@
     {% elif variante == 'B' %}B parte de la versión publicada de A. Al iniciar, cada carga recibe A o B al azar (50/50).
     {% else %}Publicar actualiza esta landing. Para comparar dos versiones, prepara B después de publicar A.{% endif %}</span>
   </div>
-  {% if resultados %}<div class="mt-3 fs-7">
-    <strong>{% if activa %}Prueba en curso{% else %}Última prueba{% endif %}</strong> · Cargas con registro, no visitantes únicos
+  {% if resultados or codigos %}<div class="mt-3 fs-7">
+    <strong>{% if activa %}Prueba en curso{% else %}Última prueba del editor · A: {{ codigos.A }} · B: {{ codigos.B }}{% endif %}</strong> · Cargas con registro, no visitantes únicos
     {% for r in resultados %}<span class="ms-4">{{ r.variante }}: {{ r.leads }}/{{ r.vistas }} ({{ r.tasa }} %)</span>{% endfor %}
   </div>{% endif %}
 </div>

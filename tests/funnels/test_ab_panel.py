@@ -12,6 +12,7 @@ from pathlib import Path
 from django.test import TestCase
 
 from calendario.funnels.ab_tests import TESTS_AB
+from calendario.funnels.models import PruebaLanding
 
 JS = Path(__file__).resolve().parents[2] / 'frontend' / 'src' / 'lib' / 'formVariant.js'
 
@@ -61,6 +62,8 @@ class PanelDeTestsABTest(TestCase):
         codigos = [c for _, _, _, a, b in TESTS_AB for c in (a[1], b[1])]
         repetidos = {c for c in codigos if codigos.count(c) > 1}
         self.assertEqual(repetidos, set(), f'Códigos duplicados entre tests: {repetidos}')
+        self.assertLess(max(map(int, codigos)), PruebaLanding.PRIMER_CODIGO,
+                        'Este rango está reservado para los tests del editor.')
 
     def test_el_panel_pinta_la_tabla(self):
         resp = self.client.get('/funnels/')

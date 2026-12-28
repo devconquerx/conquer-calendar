@@ -4,7 +4,9 @@ from unittest.mock import patch
 from django.test import Client, TestCase, override_settings
 
 from calendario.funnels.editor_landing import revision, valores
-from calendario.funnels.models import FunnelForm, VisitaLanding
+from calendario.funnels.models import FunnelForm, PruebaLanding, VisitaLanding
+from calendario.leads.models import Lead
+from calendario.leads.services.crm import push_lead
 from .test_panel_contenido import _usuario, PAGINA, HOST
 
 
@@ -58,6 +60,14 @@ class EditorLandingTest(TestCase):
 
     def test_reparto_y_cierre(self):
         self.assertEqual(self.enviar('publicar', 'B', title='Mi alternativa').status_code, 200)
+        codigos = self.f.edicion_landing['codigos']
+        self.assertGreater(int(codigos['A']), 10040)
+        self.assertEqual(int(codigos['B']), int(codigos['A']) + 1)
+        for url in ['/panel/contenido/', self.base + 'A/', '/funnels/']:
+            pagina = self.client.get(url)
+            self.assertContains(pagina, codigos['B'])
+            self.assertContains(pagina, 'Footer del vídeo')
+        self.assertContains(self.client.get('/funnels/'), '13 tests corriendo')
         self.assertEqual(self.enviar('guardar', title='Otro').status_code, 409)
         self.assertContains(self.client.get(self.base + 'B/preview/'), 'Mi alternativa')
         self.assertFalse(VisitaLanding.objects.exists())
@@ -70,12 +80,48 @@ class EditorLandingTest(TestCase):
             r = Client().post('/f/api/lead/', data=json.dumps({
                 'funnel': self.f.slug, 'escuela': self.f.escuela,
                 'email': 'prueba@example.org', 'name': 'Ejemplo',
-                'visita_landing': str(visita.pk),
+                'visita_landing': str(visita.pk), 'utm_form_variant': codigos['A'],
             }), content_type='application/json')
         self.assertEqual(r.status_code, 200)
+        lead = Lead.objects.get(pk=r.json()['id'])
+        self.assertEqual(lead.utm_form_variant, codigos['B'])
+        with self.settings(CRM_API_KEY='local', CRM_BASE_URL='https://example.org'), \
+                patch('calendario.leads.services.crm.requests.post') as post:
+            post.return_value.status_code = 200
+            post.return_value.json.return_value = {}
+            push_lead(lead)
+            self.assertEqual(post.call_args.kwargs['json']['utm_form_variant'], codigos['B'])
         visita.refresh_from_db()
         self.assertTrue(visita.convertida)
         self.assertContains(self.client.get(self.base + 'B/'), 'Finalizar y dejar B')
         self.assertEqual(self.enviar('finalizar', 'B').status_code, 200)
         self.assertContains(Client().get(self.url), 'Mi alternativa')
         self.assertEqual(VisitaLanding.objects.count(), 2)
+        self.assertContains(self.client.get('/funnels/'), '12 tests corriendo')
+        self.assertEqual(self.enviar('publicar', 'B', title='Otro experimento').status_code, 200)
+        self.assertGreater(int(self.f.edicion_landing['codigos']['A']), int(codigos['B']))
+
+    def test_bloqueo_de_landing_existente_no_consume_numeros(self):
+        self.f = FunnelForm.objects.get(slug='blocks-us')
+        self.base = '/panel/contenido/funnel/blocks-us/'
+        r = self.client.get(self.base + 'B/')
+        self.assertContains(r, 'A: 73 · B: 74')
+        self.assertContains(r, 'A: 5 · B: 6')
+        self.assertContains(r, 'No se puede iniciar otra')
+        self.assertEqual(self.enviar('guardar', 'B', title='Borrador').status_code, 200)
+        self.assertEqual(self.enviar('publicar', 'B', title='Borrador').status_code, 409)
+        self.assertFalse(PruebaLanding.objects.exists())
+
+    def test_una_visita_no_puede_atribuirse_a_otro_funnel(self):
+        self.enviar('publicar', 'B', title='Prueba')
+        Client().get(self.url)
+        visita = VisitaLanding.objects.get()
+        with patch('calendario.leads.tasks.dispatch_lead_tasks'):
+            for slug, codigo, esperado in [('blocks-us', '74', '74'), ('blocks-latam', '10041', None)]:
+                r = Client().post('/f/api/lead/', data=json.dumps({
+                    'funnel': slug, 'escuela': self.f.escuela, 'email': 'ejemplo@example.org',
+                    'visita_landing': str(visita.pk), 'utm_form_variant': codigo,
+                }), content_type='application/json')
+                self.assertEqual(Lead.objects.get(pk=r.json()['id']).utm_form_variant, esperado)
+        visita.refresh_from_db()
+        self.assertFalse(visita.convertida)

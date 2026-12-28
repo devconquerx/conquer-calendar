@@ -1,0 +1,11 @@
+{% for t in pruebas %}
+<div class="d-flex align-items-center gap-2 flex-wrap my-1">
+  {% if t.entidad == 'Lead' %}
+    <span class="badge badge-light-success">A/B activo · Landing</span>
+  {% else %}
+    <span class="badge badge-light-primary">A/B activo · Vídeo</span>
+  {% endif %}
+  <span class="fs-7">{{ t.prueba }} · {{ t.entidad }}</span>
+  <span class="fw-semibold fs-7" title="A: {{ t.a_etiqueta }} · B: {{ t.b_etiqueta }}">A: {{ t.a_codigo }} · B: {{ t.b_codigo }}</span>
+</div>
+{% endfor %}

@@ -146,12 +146,18 @@ def register_lead(request):
     fields['ipv6_address'] = public_ip(data.get('ipv6_address'), ipv6_only=True) or None
     fields['date_submitted'] = timezone.now()
 
+    from calendario.funnels import editor_landing
+    from calendario.funnels.models import PruebaLanding
+    # Los códigos del editor no se aceptan por URL ni directamente desde el navegador.
+    codigo = str(fields.get('utm_form_variant', '')).strip()
+    if codigo.isdecimal() and int(codigo) >= PruebaLanding.PRIMER_CODIGO:
+        fields.pop('utm_form_variant', None)
+    carga = editor_landing.preparar_conversion(data.get('visita_landing'), slug_landing, fields)
     lead = Lead.objects.create(**fields)
     evento = 'LeadLanzamiento' if es_lead_de_lanzamiento(lead) else 'Lead'
     registrar_conversion(request, lead.event_id, get_school_code(lead), evento, lead.marketing_permitido)
-    if data.get('visita_landing'):
-        from calendario.funnels import editor_landing
-        editor_landing.registrar_conversion(data['visita_landing'], slug_landing, lead.school)
+    if carga:
+        editor_landing.registrar_conversion(carga)
 
     return JsonResponse({'status': 'ok', 'id': lead.id})
 

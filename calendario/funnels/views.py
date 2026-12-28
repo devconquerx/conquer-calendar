@@ -24,7 +24,7 @@ from calendario.bookings.exceptions import (
 from calendario.bookings.models import Reserva
 from calendario.bookings.services import crear_reserva, mismo_invitado, reemplazar_reserva
 from calendario.bookings.views_public import _avisar_si_es_nueva, url_limite_reservas
-from .ab_tests import tests_para_panel
+from .ab_tests import tests_funnel, tests_para_panel
 from .models import FunnelForm, Prellamada
 from .scoring import resolver_outcome
 
@@ -961,6 +961,7 @@ class FunnelStatusView(View):
         base = _base_path(request)
         publicos = getattr(settings, 'FUNNEL_PUBLIC_BASE', None) or {}
         filas = []
+        pruebas = tests_para_panel()
         for f in FunnelForm.objects.all().order_by('escuela', 'region'):
             cfg = f.config or {}
             tiene_video = bool(cfg.get('video')) or f.escuela in _VIDEO_DEFAULTS
@@ -995,7 +996,10 @@ class FunnelStatusView(View):
             video = '' if solo_stepform else _link(_video_url(f.escuela, f.region, base=ruta_base, slug=f.slug))
             confirmacion = '' if solo_stepform else _link(confirmacion_url(f.escuela, f.region, base=ruta_base))
 
+            pruebas_fila = tests_funnel(f) if f.activo else []
+            pruebas.extend(t for t in pruebas_fila if t.get('editor'))
             filas.append({
+                'tests_ab': pruebas_fila,
                 'escuela': f.escuela,
                 'region': f.region,
                 'nombre': f.nombre,
@@ -1132,5 +1136,5 @@ class FunnelStatusView(View):
             'filas': filas,
             'paginas': paginas,
             'app_base_path': base,
-            'tests_ab': tests_para_panel(),
+            'tests_ab': pruebas,
         })

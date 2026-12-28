@@ -62,6 +62,23 @@ class FunnelForm(models.Model):
         return f'{self.nombre} ({self.escuela}/{self.region})'
 
 
+class PruebaLanding(models.Model):
+    """Registro permanente. La secuencia de PostgreSQL reserva una pareja por alta."""
+    prueba = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    slug = models.SlugField(max_length=80)
+    escuela = models.CharField(max_length=40)
+    creada = models.DateTimeField(auto_now_add=True)
+
+    # Último código histórico de Calendar y CRM (PreSchedule, 28/12/2026).
+    # Base inmutable: los códigos antiguos y manuales viven debajo de este rango.
+    PRIMER_CODIGO = 10041
+
+    @property
+    def codigos(self):
+        a = self.PRIMER_CODIGO + 2 * (self.pk - 1)
+        return {'A': str(a), 'B': str(a + 1)}
+
+
 class VisitaLanding(models.Model):
     """Una carga del experimento, sin identificadores del visitante."""
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
