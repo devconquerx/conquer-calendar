@@ -3,7 +3,7 @@ from unittest.mock import patch
 
 from django.test import Client, TestCase, override_settings
 
-from calendario.funnels.editor_landing import revision, valores
+from calendario.funnels.editor_landing import revision, valores, valores_video
 from calendario.funnels.admin import FunnelFormAdminForm
 from calendario.funnels.models import FunnelForm, PruebaLanding, VisitaLanding
 from calendario.leads.models import Lead
@@ -68,6 +68,37 @@ class EditorLandingTest(TestCase):
         self.assertContains(Client().get(self.url), 'Aviso privado')
         self.assertEqual(self.f.config['landing']['disclaimer'], ['Aviso privado', 'Segundo párrafo'])
         self.assertEqual(self.f.config['blocks'], original['blocks'])
+
+    def test_video_independiente_de_landing_y_experimentos(self):
+        self.enviar('publicar', 'B', title='Experimento')
+        self.client.force_login(_usuario('copy@test.com', 'contenido_eventos.ver', 'contenido_eventos.editar'))
+        video = {'videoUrls': ['principal'], 'altVideoUrls': ['alternativa'], 'buttonPercent': 70,
+                 'buttonUrl': 'https://example.org'}
+        self.f.config['video'] = video
+        self.f.save()
+        anterior = revision(self.f)
+        ruta = self.base + 'video/'
+        self.assertContains(self.client.get(ruta), 'Vídeo de 15 minutos')
+        datos = {**valores_video(self.f), 'title': 'Nuevo <strong>titular</strong>', 'buttonText': 'Reservar'}
+
+        def enviar(accion, **extra):
+            r = self.client.post(ruta + accion + '/', json.dumps({**datos, **extra}),
+                                 content_type='application/json', HTTP_X_REVISION=revision(self.f, 'video'))
+            self.f.refresh_from_db()
+            return r.status_code
+
+        self.assertEqual(enviar('publicar', buttonUrl='otro'), 400)
+        self.assertEqual(enviar('publicar', title='<script>'), 400)
+        self.assertEqual(enviar('finalizar'), 404)
+        self.assertEqual(enviar('guardar'), 200)
+        self.assertEqual(self.f.config['video'], video)
+        self.assertContains(self.client.get(ruta + 'preview/'), 'Nuevo')
+        self.assertEqual(enviar('descartar'), 200)
+        self.assertNotIn('video', self.f.edicion_landing)
+        self.assertEqual(enviar('publicar'), 200)
+        self.assertEqual(self.f.config['video'], {**video, 'title': datos['title'], 'buttonText': 'Reservar'})
+        self.assertEqual(revision(self.f), anterior)
+        self.assertTrue(self.f.edicion_landing['activa'])
 
     def test_permisos_y_validacion(self):
         self.assertEqual(self.enviar('guardar', title='<img onerror="alert()">').status_code, 400)

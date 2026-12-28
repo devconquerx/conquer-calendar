@@ -23,7 +23,7 @@ from calendario.permisos.mixins import RequierePermisoMixin
 
 from .ab_tests import landing_ocupada, tests_funnel
 from .models import FunnelForm, PruebaLanding, VisitaLanding
-from .views import _landing_url, _spa_render
+from .views import _landing_url, _spa_render, _video_url, _VIDEO_DEFAULTS
 
 logger = logging.getLogger(__name__)
 
@@ -86,13 +86,46 @@ def landings():
     return filas
 
 
+SECCIONES_VIDEO = {'Página de vídeo': {
+    'subtitle': 'Etiqueta sobre el título', 'title': 'Titular', 'buttonText': 'Texto del botón',
+}}
+
+# Textos de theme.video cuando el funnel no los sobrescribe en config.video.
+TEXTOS_VIDEO = {
+    'conquer-blocks': ('Vídeo de 15 minutos',
+                       'Descubre una nueva profesión con la que asegurar tu futuro económico, tener siempre '
+                       'trabajo, un muy buen salario y no tener un techo en tu carrera profesional'),
+    'conquer-languages': ('Vídeo gratis de 15 minutos',
+                          'Aprende a <strong>hablar inglés fluido</strong> y a entender a los nativos estés donde '
+                          'estés, con un método dinámico que te <strong>garantiza un nivel B2</strong> en 90 días'),
+    'conquer-legal': ('Presentación exclusiva de 10 minutos',
+                      'Los <strong>negocios online</strong> no se destruyen por la falta de ventas...<br/>'
+                      'se destruyen porque crecen más rápido que la estructura que los sostiene'),
+    'conquer-finance': ('· VÍDEO DE 15 MINUTOS ·',
+                        '<strong>Genera un sueldo mensual</strong> gracias al Trading '
+                        '<strong>en menos de 7 semanas</strong>, sin invertir tu propio capital'),
+}
+
+
+def valores_video(f):
+    video = f.config['video']
+    marca = 'conquer-blocks' if f.escuela == 'conquer-ai' else f.escuela
+    subtitulo, titulo = TEXTOS_VIDEO.get(marca, ('Vídeo', ''))
+    return {'subtitle': video.get('subtitle') or subtitulo, 'title': video.get('title') or titulo,
+            'buttonText': video.get('buttonText') or 'Agendar Sesión de Consultoría Gratuita'}
+
+
 def obtener(slug, variante, bloquear=False):
-    if variante not in ('A', 'B'):
+    if variante not in ('A', 'B', 'video'):
         raise Http404
     qs = FunnelForm.objects.select_for_update() if bloquear else FunnelForm.objects.all()
     f = get_object_or_404(qs, slug=slug, activo=True)
     if not isinstance((f.config or {}).get('landing'), dict):
         raise Http404
+    if variante == 'video' and not f.config.get('video'):
+        if f.escuela not in _VIDEO_DEFAULTS:
+            raise Http404
+        f.config['video'] = deepcopy(_VIDEO_DEFAULTS[f.escuela])
     return f
 
 
@@ -150,8 +183,11 @@ def cambios_visibles(datos, base):
     return {k: v for k, v in datos.items() if normalizar(k, v) != normalizar(k, base[k])}
 
 
-def revision(f):
-    return hashlib.sha256(json.dumps([f.config['landing'], f.edicion_landing],
+def revision(f, variante='A'):
+    estado = dict(f.edicion_landing or {})
+    borrador_video = estado.pop('video', None)
+    datos = [f.config['video'], borrador_video] if variante == 'video' else [f.config['landing'], estado]
+    return hashlib.sha256(json.dumps(datos,
                                      sort_keys=True).encode()).hexdigest()
 
 
@@ -173,10 +209,12 @@ class Editor(RequierePermisoMixin, TemplateView):
             raise PermissionDenied
         f = obtener(slug, variante)
         estado = f.edicion_landing or {}
-        publicados = valores(f)
+        video = variante == 'video'
+        activa = not video and estado.get('activa')
+        publicados = valores_video(f) if video else valores(f)
         escrito = {**publicados, **estado.get(variante, {})}
         secciones = []
-        for nombre, grupo in SECCIONES.items():
+        for nombre, grupo in (SECCIONES_VIDEO if video else SECCIONES).items():
             campos = []
             for key, etiqueta in grupo.items():
                 imagen = key in IMAGENES
@@ -186,7 +224,8 @@ class Editor(RequierePermisoMixin, TemplateView):
                     valor_original=publicados[key], es_imagen=imagen,
                     url=valor if imagen else '', url_original=publicados[key] if imagen else '',
                     tipo='lista' if key in ('bullets', 'disclaimer') else 'texto',
-                    ayuda='Admite &lt;strong&gt;, &lt;em&gt; y &lt;br&gt;.' if key in HTML else '',
+                    ayuda='Admite &lt;strong&gt;, &lt;em&gt; y &lt;br&gt;.'
+                          if key in HTML and not (video and key == 'subtitle') else '',
                     lineas=min(12, max(2, valor.count('\n') + 1)),
                 ))
             secciones.append(dict(nombre=nombre, campos=campos))
@@ -196,14 +235,14 @@ class Editor(RequierePermisoMixin, TemplateView):
         return {
             **super().get_context_data(**kwargs),
             'pagina': f, 'tipo': slug, 'variante': variante, 'secciones': secciones,
-            'fila': {'hay_cambios_sin_publicar': not estado.get('activa') and bool(estado.get(variante))},
-            'puede_editar': editar and not estado.get('activa'), 'gestionar': gestionar,
-            'activa': estado.get('activa'), 'revision': revision(f),
+            'fila': {'hay_cambios_sin_publicar': not activa and bool(estado.get(variante))},
+            'puede_editar': editar and not activa, 'gestionar': gestionar,
+            'activa': activa, 'revision': revision(f, variante),
             'tests_ab': tests_funnel(f), 'ocupada': landing_ocupada(slug),
             'codigos': estado.get('codigos'),
             'resultados': estadisticas(estado.get('prueba')),
             'url_preview': reverse('panel_contenido:preview', args=args),
-            'url_publica': base + _landing_url(f.escuela, f.region, slug=slug)
+            'url_publica': base + (_video_url if video else _landing_url)(f.escuela, f.region, slug=slug)
                            + ('' if base else '?escuela=' + f.escuela),
             **{'url_' + a: reverse('panel_contenido:modificar', args=args + [a])
                for a in ('guardar', 'publicar', 'descartar', 'subir', 'finalizar')},
@@ -216,8 +255,9 @@ def preview(request, slug, variante):
     if variante == 'B' and not puede_gestionar_ab(request.user):
         raise PermissionDenied
     f = obtener(slug, variante)
-    f.config['landing'] = aplicar(f.config['landing'], (f.edicion_landing or {}).get(variante, {}))
-    response = _spa_render(request, f, 'landing', preview=True)
+    etapa = 'video' if variante == 'video' else 'landing'
+    f.config[etapa] = aplicar(f.config[etapa], (f.edicion_landing or {}).get(variante, {}))
+    response = _spa_render(request, f, etapa, preview=True)
     response['X-Frame-Options'] = 'SAMEORIGIN'
     response['Content-Security-Policy'] = (
         "frame-ancestors 'self'; form-action 'none'; connect-src 'none'; "
@@ -251,6 +291,9 @@ def validar(datos, base, slug):
 @requiere_permiso('contenido_eventos.ver')
 @requiere_permiso('contenido_eventos.editar')
 def modificar(request, slug, variante, accion):
+    video = variante == 'video'
+    if video and accion not in ('guardar', 'publicar', 'descartar'):
+        raise Http404
     if (variante == 'B' or accion == 'finalizar') and not puede_gestionar_ab(request.user):
         raise PermissionDenied
     if accion == 'subir':
@@ -262,10 +305,10 @@ def modificar(request, slug, variante, accion):
     with transaction.atomic():
         f = obtener(slug, variante, bloquear=True)
         estado = f.edicion_landing or {}
-        if request.headers.get('X-Revision') != revision(f):
+        if request.headers.get('X-Revision') != revision(f, variante):
             return JsonResponse({'mensaje': 'Otra edición ha cambiado esta landing. Recarga antes de continuar.'},
                                 status=409)
-        if bool(estado.get('activa')) != (accion == 'finalizar'):
+        if not video and bool(estado.get('activa')) != (accion == 'finalizar'):
             return JsonResponse({'mensaje': 'Comprueba el estado de la prueba A/B.'}, status=409)
         if accion == 'publicar' and variante == 'B' and landing_ocupada(slug):
             return JsonResponse({'mensaje': 'Ya hay un test de landing activo que utiliza Lead.utm_form_variant.'},
@@ -284,16 +327,23 @@ def modificar(request, slug, variante, accion):
                 datos = json.loads(request.body)
             except ValueError:
                 datos = None
-            base = valores(f)
+            base = valores_video(f) if video else valores(f)
             if not isinstance(datos, dict) or datos.keys() != base.keys():
                 return JsonResponse({'mensaje': 'Formulario incompleto. Recarga el editor.'}, status=400)
             errores = validar(datos, base, slug)
+            if video and 'subtitle' not in errores and (
+                    not datos['subtitle'].strip() or '<' in datos['subtitle']):
+                errores.append('subtitle')
             if errores:
                 return JsonResponse({'errores': errores, 'mensaje': 'Revisa los campos marcados en rojo.'},
                                     status=400)
             cambios = cambios_visibles(datos, base)
             if accion == 'guardar':
                 estado[variante] = cambios
+            elif video:
+                f.config['video'].update(cambios)
+                estado.pop('video', None)
+                campos.append('config')
             elif variante == 'A':
                 f.config['landing'] = aplicar(f.config['landing'], cambios)
                 estado.pop('A', None)
@@ -304,11 +354,11 @@ def modificar(request, slug, variante, accion):
             else:
                 prueba = PruebaLanding.objects.create(slug=f.slug, escuela=f.escuela)
                 estado.update(B=cambios, prueba=str(prueba.prueba), codigos=prueba.codigos, activa=True)
-        if 'config' in campos or accion == 'publicar':
+        if not video and ('config' in campos or accion == 'publicar'):
             estado.update(fecha=timezone.now().isoformat(), autor=request.user.pk)
         f.edicion_landing = estado
         f.save(update_fields=campos)
-        return JsonResponse({'ok': True, 'revision': revision(f), 'sin_publicar': bool(estado.get(variante))})
+        return JsonResponse({'ok': True, 'revision': revision(f, variante), 'sin_publicar': bool(estado.get(variante))})
 
 
 def asignar(funnel, cfg):

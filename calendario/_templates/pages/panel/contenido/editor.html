@@ -85,7 +85,7 @@
 <div class="ct-barra">
   <div>
     <a href="{% url 'panel_contenido:lista' %}" class="text-muted fs-8">← Todas las páginas</a>
-    <h3 class="fw-medium mb-0 mt-1">{{ pagina.nombre }}</h3>
+    <h3 class="fw-medium mb-0 mt-1">{{ pagina.nombre }}{% if variante == 'video' %} · Página de vídeo{% endif %}</h3>
     <div class="text-muted fs-8">
       {{ tipo }} · {{ pagina.escuela }}
       {% if fila.publicado_en %} · publicada el {{ fila.publicado_en|date:"d/m/Y H:i" }}{% endif %}
@@ -109,9 +109,17 @@
   </div>
 </div>
 
-{% if variante %}
+{% if variante == 'video' %}
+<div class="card card-body py-4 mb-5">
+  {% for t in tests_ab %}{% if t.entidad == 'Prellamada' %}
+    <span>Prueba de vídeo activa · {{ t.prueba }} ({{ t.a_codigo }}/{{ t.b_codigo }}). Los textos se aplican a ambas versiones.</span>
+  {% endif %}{% endfor %}
+  <a href="{% url 'panel_contenido:landing' pagina.slug 'A' %}">Ir a la página de registro</a>
+</div>
+{% elif variante %}
 <div class="card card-body py-4 mb-5">
   {% include 'pages/panel/contenido/_tests_ab.html' with pruebas=tests_ab only %}
+  <a href="{% url 'panel_contenido:landing' pagina.slug 'video' %}">Editar página de vídeo</a>
   {% if ocupada %}
     <p class="fs-7 my-2">Ya hay una prueba de landing en el navegador. No se puede iniciar otra en este funnel. Los cambios en A afectan a ambas variantes actuales.</p>
   {% elif gestionar and not activa %}
@@ -137,7 +145,8 @@
 <div class="ct-cuerpo">
   <div class="ct-campos">
     <div class="ct-aviso">
-      {% if variante %}Los campos de teléfono y WhatsApp solo aparecen cuando corresponden al formulario. El aviso legal está en «Pie de página · Compliance». El botón del formulario está desactivado en la vista previa.
+      {% if variante == 'video' %}La vista previa muestra el botón desde el inicio, sin reproducir el vídeo. Al publicar se mantienen el vídeo, el destino del botón y el momento en que aparece.
+      {% elif variante %}Los campos de teléfono y WhatsApp solo aparecen cuando corresponden al formulario. El aviso legal está en «Pie de página · Compliance». El botón del formulario está desactivado en la vista previa.
       {% else %}{{ ayuda_html|safe }}
       <br>Una caja vacía no borra nada: ese texto vuelve a ser el original, así que vaciarla
       es la forma de deshacer un cambio.

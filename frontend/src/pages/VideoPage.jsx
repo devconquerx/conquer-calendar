@@ -17,11 +17,12 @@ import { isLabRequested } from '../themes/lab'
    (name/email/phone/event_id/journey_id que vienen de la landing). */
 export default function VideoPage({ school, region, formConfig, videoUrls, buttonPercent, nextUrl, search, funnelSlug = '' }) {
   const router = useRouter()
-  const [showButton, setShowButton] = useState(false)
+  const preview = !!formConfig?.editorPreview
+  const [showButton, setShowButton] = useState(preview)
   // A/B del footer del vídeo (Blocks EU/LATAM/US y Finance EU/LATAM). Se asigna
   // aquí —no en el root— para que solo entre en el test quien ve esta página;
   // el StepForm la lee después y la cuelga de la prellamada.
-  const { hideFooter, variant: videoVariant, experiment: videoExperiment } = useVideoVariant(funnelSlug)
+  const { hideFooter, variant: videoVariant, experiment: videoExperiment } = useVideoVariant(preview ? '' : funnelSlug)
 
   const baseTheme = getTheme(school?.slug)
   // Rediseño por página: un tema puede pedir que SOLO su página de vídeo use el
@@ -92,6 +93,7 @@ export default function VideoPage({ school, region, formConfig, videoUrls, butto
   // Siguiente etapa: el StepForm. Conserva el query string actual (prefill +
   // tracking). En la SPA navega con pushState; fuera de ella, recarga completa.
   const goToStepForm = useCallback(() => {
+    if (preview) return
     const search = window.location.search || ''
     /* Destino externo (`config.video.buttonUrl`): se abre en una pestaña nueva
        para no sacar a nadie del vídeo —puede volver a la pestaña de atrás y
@@ -113,7 +115,7 @@ export default function VideoPage({ school, region, formConfig, videoUrls, butto
       return
     }
     window.location.href = `${nextUrl}${search}`
-  }, [router, nextUrl, ctaUrl])
+  }, [router, nextUrl, ctaUrl, preview])
 
   // Rediseño Conquer Lab: solo con `?diseno=lab` (la landing lo arrastra en el
   // query al navegar aquí) y si la marca trae su bloque `lab`. Los overlays y
@@ -145,6 +147,7 @@ export default function VideoPage({ school, region, formConfig, videoUrls, butto
   if (isPaper) {
     return (
       <PaperboardVideoPage
+        preview={preview}
         assets={assets}
         video={video}
         urls={urls}
@@ -297,7 +300,7 @@ function HexVideoPage({ assets, video, urls, pct, showButton, onShowButton, onPr
    con glow de marca y el CTA pixelado; cierre con otra transición rasgada y
    footer claro con logo y píxeles decorativos. El acento (naranja Blocks / azul
    Legal) y los textos salen del tema; `config['video']` puede sobreescribirlos. */
-function PaperboardVideoPage({ assets, video, urls, pct, showButton, onShowButton, onProgress, goToStepForm, theme, school, hideFooter = false }) {
+function PaperboardVideoPage({ assets, video, urls, pct, showButton, onShowButton, onProgress, goToStepForm, theme, school, hideFooter = false, preview }) {
   const v = theme.video || {}
   // Textos del hero: prioridad a config['video'], luego tokens del tema.
   const subtitle = video.subtitle || v.subtitle || 'Vídeo'
@@ -410,7 +413,9 @@ function PaperboardVideoPage({ assets, video, urls, pct, showButton, onShowButto
               className="animate-fade-in"
               style={{ boxShadow: glow }}
             >
-              <VideoPlayer
+              {preview ? (
+                <div className="aspect-video bg-black flex items-center justify-center text-white">▶ Vídeo</div>
+              ) : <VideoPlayer
                 videoUrls={urls}
                 buttonPercent={pct}
                 showControls={!!video.showControls}
@@ -418,7 +423,7 @@ function PaperboardVideoPage({ assets, video, urls, pct, showButton, onShowButto
                 onShowButton={onShowButton}
                 onProgress={onProgress}
                 theme={theme}
-              />
+              />}
             </div>
 
             {/* Botón CTA — aparece al alcanzar el buttonPercent */}

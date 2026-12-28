@@ -22,15 +22,17 @@
                 <td>{{ f.slug }} <span class="text-muted ms-2">{{ f.nombre }}</span></td>
                 <td>
                     {% include 'pages/panel/contenido/_tests_ab.html' with pruebas=f.tests_ab only %}
+                    {% if f.edicion_landing.video %}<span class="badge badge-light-warning">Borrador de vídeo</span>{% endif %}
                     {% if not f.edicion_landing.activa %}
                         {% if f.edicion_landing.A or f.edicion_landing.B %}<span class="badge badge-light-warning">Borrador</span>
-                        {% elif not f.tests_ab %}<span class="badge badge-light">Publicada</span>{% endif %}
+                        {% elif not f.tests_ab and not f.edicion_landing.video %}<span class="badge badge-light">Publicada</span>{% endif %}
                     {% endif %}
                 </td>
                 <td class="text-end pe-6">
                     {% if gestionar_ab and not f.landing_ocupada %}
                     <a class="btn btn-sm btn-light me-2" href="{% url 'panel_contenido:landing' f.slug 'B' %}">{% if f.edicion_landing.activa %}Ver prueba{% else %}Prueba A/B{% endif %}</a>
                     {% endif %}
+                    <a class="btn btn-sm btn-light-primary me-2" href="{% url 'panel_contenido:landing' f.slug 'video' %}">Editar página de vídeo</a>
                     <a class="btn btn-sm btn-primary" href="{% url 'panel_contenido:landing' f.slug 'A' %}">Editar landing</a>
                 </td>
             </tr>
