@@ -55,7 +55,8 @@ class ListaDePaginasView(RequierePermisoMixin, TemplateView):
 
     def get_context_data(self, **kwargs):
         ctx = super().get_context_data(**kwargs)
-        from .editor_landing import landings
+        from .editor_landing import landings, puede_gestionar_ab
+        ctx['gestionar_ab'] = puede_gestionar_ab(self.request.user)
         ctx['landings'] = landings()
         filas = {f.clave: f for f in ContenidoDeEvento.objects.all()}
         # El orden es el del registro, que es el de la tabla de /funnels/.

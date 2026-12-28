@@ -28,7 +28,7 @@
                     {% endif %}
                 </td>
                 <td class="text-end pe-6">
-                    {% if not f.landing_ocupada %}
+                    {% if gestionar_ab and not f.landing_ocupada %}
                     <a class="btn btn-sm btn-light me-2" href="{% url 'panel_contenido:landing' f.slug 'B' %}">{% if f.edicion_landing.activa %}Ver prueba{% else %}Prueba A/B{% endif %}</a>
                     {% endif %}
                     <a class="btn btn-sm btn-primary" href="{% url 'panel_contenido:landing' f.slug 'A' %}">Editar landing</a>

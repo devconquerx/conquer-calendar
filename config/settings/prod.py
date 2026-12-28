@@ -88,3 +88,6 @@ LOGGING = {
         'calendario': {'handlers': ['console'], 'level': 'INFO', 'propagate': False},
     },
 }
+
+# Superadministradores autorizados para A/B: Andrés, Alexis, Santiago Tovar y Bienvenido.
+LANDING_AB_USER_IDS = (1, 2, 3, 4)

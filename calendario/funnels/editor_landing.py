@@ -8,6 +8,7 @@ from copy import deepcopy
 from secrets import choice
 
 from django.conf import settings
+from django.core.exceptions import PermissionDenied
 from django.db import DatabaseError, transaction
 from django.db.models import Count, Q
 from django.http import Http404, JsonResponse
@@ -68,6 +69,11 @@ MARCAS = {
     'conquer-finance': ('ConquerX', 'conquerfinance'),
     'conquer-legal': ('Conquer Business', 'conquerlegal'),
 }
+
+
+def puede_gestionar_ab(usuario):
+    return (usuario.is_active and usuario.is_superuser
+            and usuario.pk in getattr(settings, 'LANDING_AB_USER_IDS', ()))
 
 
 def landings():
@@ -162,6 +168,9 @@ class Editor(RequierePermisoMixin, TemplateView):
     template_name = 'pages/panel/contenido/editor.html'
 
     def get_context_data(self, slug, variante, **kwargs):
+        gestionar = puede_gestionar_ab(self.request.user)
+        if variante == 'B' and not gestionar:
+            raise PermissionDenied
         f = obtener(slug, variante)
         estado = f.edicion_landing or {}
         publicados = valores(f)
@@ -188,7 +197,7 @@ class Editor(RequierePermisoMixin, TemplateView):
             **super().get_context_data(**kwargs),
             'pagina': f, 'tipo': slug, 'variante': variante, 'secciones': secciones,
             'fila': {'hay_cambios_sin_publicar': not estado.get('activa') and bool(estado.get(variante))},
-            'puede_editar': editar and not estado.get('activa'), 'gestionar': editar,
+            'puede_editar': editar and not estado.get('activa'), 'gestionar': gestionar,
             'activa': estado.get('activa'), 'revision': revision(f),
             'tests_ab': tests_funnel(f), 'ocupada': landing_ocupada(slug),
             'codigos': estado.get('codigos'),
@@ -204,6 +213,8 @@ class Editor(RequierePermisoMixin, TemplateView):
 @require_GET
 @requiere_permiso('contenido_eventos.ver')
 def preview(request, slug, variante):
+    if variante == 'B' and not puede_gestionar_ab(request.user):
+        raise PermissionDenied
     f = obtener(slug, variante)
     f.config['landing'] = aplicar(f.config['landing'], (f.edicion_landing or {}).get(variante, {}))
     response = _spa_render(request, f, 'landing', preview=True)
@@ -240,6 +251,8 @@ def validar(datos, base, slug):
 @requiere_permiso('contenido_eventos.ver')
 @requiere_permiso('contenido_eventos.editar')
 def modificar(request, slug, variante, accion):
+    if (variante == 'B' or accion == 'finalizar') and not puede_gestionar_ab(request.user):
+        raise PermissionDenied
     if accion == 'subir':
         from .views_panel import guardar_imagen
         obtener(slug, variante)

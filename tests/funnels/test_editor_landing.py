@@ -14,7 +14,13 @@ from .test_panel_contenido import _usuario, PAGINA, HOST
 @override_settings(X_FRAME_OPTIONS='DENY', FUNNEL_SSR_ENABLED=False)
 class EditorLandingTest(TestCase):
     def setUp(self):
-        self.client.force_login(_usuario('editor@test.com', 'contenido_eventos.ver', 'contenido_eventos.editar'))
+        gestor = _usuario('gestor@test.com')
+        gestor.is_superuser = True
+        gestor.save()
+        permisos = override_settings(LANDING_AB_USER_IDS=(gestor.pk,))
+        permisos.enable()
+        self.addCleanup(permisos.disable)
+        self.client.force_login(gestor)
         self.f = FunnelForm.objects.get(slug='blocks-eu')
         self.base = '/panel/contenido/funnel/blocks-eu/'
         self.url = '/conquer-blocks/clase-online-gratuita-eu/'
@@ -25,6 +31,23 @@ class EditorLandingTest(TestCase):
                              HTTP_X_REVISION=revision(self.f))
         self.f.refresh_from_db()
         return r
+
+    def test_solo_superadministradores_autorizados_gestionan_ab(self):
+        self.assertContains(self.client.get('/panel/contenido/'), self.base + 'B/')
+        editor = _usuario('editor@test.com', 'contenido_eventos.ver', 'contenido_eventos.editar')
+        self.client.force_login(editor)
+        self.assertEqual(self.enviar('publicar', title='Normal').status_code, 200)
+        for superusuario in (False, True):
+            editor.is_superuser = superusuario
+            editor.save()
+            self.assertNotContains(self.client.get('/panel/contenido/'), self.base + 'B/')
+            self.assertNotContains(self.client.get(self.base + 'A/'), 'B · Alternativa')
+            for ruta in ('B/', 'B/preview/'):
+                self.assertEqual(self.client.get(self.base + ruta).status_code, 403)
+            for accion in ('guardar', 'publicar', 'subir', 'descartar', 'finalizar'):
+                self.assertEqual(self.enviar(accion, 'B', title='Otra').status_code, 403)
+            self.assertEqual(self.enviar('finalizar', 'A').status_code, 403)
+        self.assertFalse(PruebaLanding.objects.exists())
 
     def test_vista_previa_privada_y_publicacion(self):
         self.assertContains(self.client.get('/panel/contenido/'), self.base + 'A/')
