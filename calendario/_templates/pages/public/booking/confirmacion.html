@@ -1,4 +1,5 @@
 {% extends 'layout/visitante.html' %}
+{% load titulos_evento %}
 {% load static %}
 {% block title %}Reserva confirmada — {% endblock %}
 
@@ -186,7 +187,7 @@ body { background: var(--bk-bg) !important; font-family: 'Termina', sans-serif; 
 
     <!-- Event details card -->
     <div class="cf-details">
-      <p class="cf-event-name">{{ reserva.event_type.nombre }}</p>
+      <p class="cf-event-name">{{ reserva.event_type|titulo_evento:request.user }}</p>
 
       <!-- Host -->
       <div class="cf-row">

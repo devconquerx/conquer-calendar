@@ -1,4 +1,5 @@
 {% extends 'layout/visitante.html' %}
+{% load titulos_evento %}
 {% block title %}Máximo de reservas alcanzado — {% endblock %}
 
 {% block layout %}
@@ -49,7 +50,7 @@ body { background: var(--bk-bg) !important; font-family: var(--bk-font); }
     <h1 class="exp-title">Lo sentimos, has alcanzado el número máximo de reservas para este evento</h1>
     <p class="exp-desc">
       {% if event_type and event_type.tiene_limite_reservas %}
-        <strong>{{ event_type.nombre }}</strong> admite como máximo
+        <strong>{{ event_type|titulo_evento:request.user }}</strong> admite como máximo
         {{ event_type.limite_reservas }} reserva{{ event_type.limite_reservas|pluralize }}
         cada {{ event_type.limite_reservas_dias }} día{{ event_type.limite_reservas_dias|pluralize }}.
         {% if event_type.limite_cancelacion_horas %}
