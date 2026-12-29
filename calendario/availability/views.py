@@ -739,8 +739,7 @@ class HorarioEventosView(_HorarioMixin, View):
             'eventos': [self._estado_evento(et, por_evento.get(et.pk), horario) for et in eventos],
         })
 
-    @staticmethod
-    def _estado_evento(et, fila, horario):
+    def _estado_evento(self, et, fila, horario):
         """
         Cómo sale un evento en la lista. Un evento sin horario asignado (o sin
         fila en el pool) usa el default, así que en el modal del default tiene
@@ -754,7 +753,7 @@ class HorarioEventosView(_HorarioMixin, View):
             usa_este = asignado is not None and asignado.pk == horario.pk
         return {
             'event_type_id': et.pk,
-            'nombre': et.nombre,
+            'nombre': et.titulo_para(self.request.user),
             'url': reverse('panel_event_types:event_type_update', kwargs={'pk': et.pk}),
             'activo': et.activo,
             'usa_este': usa_este,
