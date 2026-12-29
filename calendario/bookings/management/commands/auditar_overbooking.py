@@ -40,14 +40,15 @@ class Command(BaseCommand):
         ahora = timezone.now()
         hasta = ahora + timedelta(days=opts['dias'])
 
-        tipos = EventType.objects.filter(activo=True)
+        # Este informe audita palabras; en el modo explícito ya no se aplican.
+        tipos = EventType.objects.filter(activo=True, permite_doble_reserva=False)
         if opts['event_type']:
             tipos = tipos.filter(pk=opts['event_type'])
 
         # Universo de marcas que el equipo usa como "liberadoras" en cualquier
         # tipo. Sirve para detectar reglas que faltan en un tipo concreto.
         universo = set()
-        for et in EventType.objects.exclude(gcal_palabras_ignorar=''):
+        for et in EventType.objects.filter(permite_doble_reserva=False).exclude(gcal_palabras_ignorar=''):
             for p in et.gcal_palabras_ignorar_lista:
                 if _sin_invisibles(p).strip():
                     universo.add(_sin_invisibles(p).strip())
