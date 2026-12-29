@@ -336,9 +336,9 @@ def _parse_evento(item):
 
 def _reconciliar_overbooking(host, titulos_por_event_id):
     """
-    Actualiza Reserva.permite_overbooking según las reglas free/busy: una reserva
-    cuyo evento de Google Calendar tiene en el título alguna de las palabras/emojis
-    configuradas en su tipo de evento puede reservarse encima (overbooking).
+    Actualiza Reserva.permite_overbooking según el modo de su tipo de evento.
+    Con doble reserva explícita no depende del título. En el modo antiguo,
+    compara el título con las palabras/emojis de las reglas free/busy.
 
     El cálculo de slots ya no depende de este flag para decidir si una reserva
     bloquea: allí manda el título del evento contra las palabras del tipo que se
@@ -368,7 +368,7 @@ def _reconciliar_overbooking(host, titulos_por_event_id):
     for r in reservas:
         titulo = titulos_por_event_id.get(r.google_event_id, '')
         palabras = r.event_type.gcal_palabras_ignorar_lista
-        nuevo = titulo_libera_horario(titulo, palabras)
+        nuevo = r.event_type.permite_doble_reserva or titulo_libera_horario(titulo, palabras)
         if nuevo == r.permite_overbooking:
             continue
         # Cerrar una reserva que comparte horario con otra dejaría dos exclusivas
