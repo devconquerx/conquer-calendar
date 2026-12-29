@@ -1,3 +1,4 @@
+from django import forms
 from django.contrib import admin
 from django.utils.safestring import mark_safe
 
@@ -6,13 +7,29 @@ from calendario.bookings.admin import ConfigCorreoEventoInline
 from .models import EventType, EventTypeXHost
 
 
+class EventTypeAdminForm(forms.ModelForm):
+    class Meta:
+        model = EventType
+        fields = '__all__'
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        campo = self.add_prefix('permite_doble_reserva')
+        doble = (
+            self.fields['permite_doble_reserva'].clean(self.data.get(campo))
+            if self.is_bound else self.instance.permite_doble_reserva
+        )
+        self.fields['gcal_palabras_ignorar'].disabled = doble
+
+
 @admin.register(EventType)
 class EventTypeAdmin(admin.ModelAdmin):
-    list_display = ('nombre', 'host', 'duracion_minutos', 'slug_equipo', 'activo', 'crm_destino', 'registrar_en_academia', 'fecha_actualizacion')
-    list_filter = ('activo', 'crm_destino', 'registrar_en_academia', 'academia_lms_id', 'sms_activo')
-    search_fields = ('nombre', 'host__username', 'host__email')
+    form = EventTypeAdminForm
+    list_display = ('nombre', 'nombre_publico', 'host', 'duracion_minutos', 'slug_equipo', 'activo', 'crm_destino', 'registrar_en_academia', 'fecha_actualizacion')
+    list_filter = ('activo', 'permite_doble_reserva', 'crm_destino', 'registrar_en_academia', 'academia_lms_id', 'sms_activo')
+    search_fields = ('nombre', 'nombre_publico', 'host__username', 'host__email')
     readonly_fields = ('id',)
-    fields = ('id', 'host', 'nombre', 'slug', 'slug_equipo', 'descripcion', 'duracion_minutos',
+    fields = ('id', 'host', 'nombre', 'nombre_publico', 'slug', 'slug_equipo', 'descripcion', 'duracion_minutos',
               'buffer_antes_minutos', 'buffer_despues_minutos', 'aviso_minimo_minutos',
               'aviso_maximo_dias', 'precio', 'activo', 'crm_destino',
               'registrar_en_academia', 'academia_lms_id',
@@ -20,7 +37,8 @@ class EventTypeAdmin(admin.ModelAdmin):
               'limite_evento', 'limite_evento_dias', 'fechas_bloqueadas',
               'sms_activo', 'sms_mensaje', 'sms_usar_horas_correo',
               'sms_recordatorio_1_horas', 'sms_recordatorio_2_horas',
-              'confirmacion_tipo', 'confirmacion_url')
+              'confirmacion_tipo', 'confirmacion_url',
+              'permite_doble_reserva', 'gcal_palabras_ignorar')
     inlines = [ConfigCorreoEventoInline]
     actions = ('activar_registro_academia', 'desactivar_registro_academia')
 
@@ -40,7 +58,7 @@ class EventTypeAdmin(admin.ModelAdmin):
         self.message_user(request, f'{n} tipo(s) de evento dejan de registrarse en la academia.')
 
     class Media:
-        js = ('admin/js/confirmacion_toggle.js',)
+        js = ('admin/js/confirmacion_toggle.js', 'admin/js/doble_reserva.js')
 
 
 @admin.register(EventTypeXHost)
