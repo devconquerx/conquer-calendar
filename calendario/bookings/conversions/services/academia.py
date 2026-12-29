@@ -149,7 +149,7 @@ def construir_payload(reserva):
         'studentLmsId': _uid_alumno(reserva),
         'studentEmail': (reserva.email_invitado or '').strip().lower(),
         # El nombre del evento.
-        'eventTypeName': et.nombre if reserva.event_type_id else '',
+        'eventTypeName': et.titulo_publico if reserva.event_type_id else '',
         # Cuándo. UTC en ISO-8601, que es como el LMS ya guarda sus horas. El fin
         # va porque de él cuelga el correo de feedback al alumno —a los pocos
         # minutos de terminar—, no por el recuento.
