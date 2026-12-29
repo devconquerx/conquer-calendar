@@ -308,6 +308,14 @@ class EventType(models.Model):
         help_text="Muestra el campo 'Notas (opcional)' en el formulario de reserva, tanto en la página pública como en los funnels.",
     )
 
+    permite_doble_reserva = models.BooleanField(
+        default=False,
+        verbose_name='¿Permite doble reserva?',
+        help_text=(
+            'Permite solapar reservas sin depender del título. Máximo dos reservas '
+            'por organizador con la misma hora de inicio. Sustituye las reglas por palabras.'
+        ),
+    )
     gcal_palabras_ignorar = models.TextField(
         blank=True,
         default='',
@@ -525,12 +533,14 @@ class EventType(models.Model):
 
     @property
     def gcal_palabras_ignorar_lista(self):
-        """Lista normalizada de palabras/emojis que liberan el horario.
+        """Reglas antiguas activas; vacía si se usa la doble reserva explícita.
 
         Cada línea es una regla independiente. Se ignoran líneas vacías. El
         match contra el título del evento es 'includes' (substring) e
         insensible a mayúsculas; ver `titulo_libera_horario` en services.
         """
+        if self.permite_doble_reserva:
+            return []
         return [
             linea.strip()
             for linea in (self.gcal_palabras_ignorar or '').splitlines()
