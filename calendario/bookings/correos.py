@@ -113,7 +113,7 @@ def _build_vars(reserva, site_url):
         'telefono_invitado':  reserva.telefono_invitado or '',
         'nombre_host':        reserva.host.get_full_name() or reserva.host.username,
         'email_host':         reserva.host.email,
-        'nombre_evento':      reserva.event_type.nombre,
+        'nombre_evento':      reserva.event_type.titulo_publico,
         'fecha_hora':         fecha_hora_invitado,   # alias backwards compat
         'fecha_hora_invitado': fecha_hora_invitado,
         'fecha_hora_host':    fecha_hora_host,
@@ -207,6 +207,8 @@ def _enviar(reserva, tipo_correo, destinatario, plantilla):
 
     site_url = getattr(settings, 'SITE_URL', '').rstrip('/')
     vars_dict = _build_vars(reserva, site_url)
+    if tipo_correo == 'confirmacion_host':
+        vars_dict['nombre_evento'] = reserva.event_type.titulo_para(reserva.host)
 
     asunto       = _render_variables(plantilla.texto_encabezado, vars_dict)
     cuerpo_texto = _render_variables(plantilla.cuerpo, vars_dict)
