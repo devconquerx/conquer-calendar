@@ -230,7 +230,7 @@ class ResolverView(View):
         evento_info = {}
         if event_type:
             evento_info = {
-                'nombre': event_type.nombre,
+                'nombre': event_type.titulo_para(request.user),
                 'duracion_minutos': event_type.duracion_minutos,
                 'descripcion': event_type.descripcion or '',
                 'precio': str(event_type.precio) if event_type.precio else None,
@@ -406,7 +406,7 @@ class ReservarView(View):
                     'confirmacion_token': str(existing.confirmacion_token),
                     'inicio_utc': existing.inicio_utc.isoformat(),
                     'host': existing.host.nombre_display(),
-                    'event_type_nombre': existing.event_type.nombre,
+                    'event_type_nombre': existing.event_type.titulo_para(request.user),
                 },
             }, status=409)
         except SlotNoDisponibleError as e:
