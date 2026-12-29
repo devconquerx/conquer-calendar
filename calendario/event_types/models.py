@@ -14,7 +14,11 @@ class EventType(models.Model):
         on_delete=models.CASCADE,
         related_name='event_types',
     )
-    nombre = models.CharField(max_length=150)
+    nombre = models.CharField(max_length=150, verbose_name='Título privado')
+    nombre_publico = models.CharField(
+        max_length=150, blank=True, default='', verbose_name='Título público',
+        help_text='Si está vacío, se muestra el título privado.',
+    )
     slug = models.SlugField(max_length=120)
     descripcion = models.TextField(blank=True, default='')
     duracion_minutos = models.PositiveSmallIntegerField(
@@ -377,6 +381,24 @@ class EventType(models.Model):
         indexes = [
             models.Index(fields=['host', 'activo'], name='ix_event_type_host_activo'),
         ]
+
+    @property
+    def titulo_publico(self):
+        return self.nombre_publico.strip() or self.nombre
+
+    def puede_ver_titulo_privado(self, user):
+        return bool(
+            user and user.is_authenticated
+            and (getattr(user, 'es_admin', False) or self.host_id == user.pk)
+        )
+
+    def titulo_para(self, user=None):
+        """Solo el administrador y el creador pueden ver los dos títulos."""
+        if self.puede_ver_titulo_privado(user):
+            if self.nombre_publico.strip():
+                return f'{self.nombre} (público: {self.nombre_publico.strip()})'
+            return self.nombre
+        return self.titulo_publico
 
     def save(self, *args, **kwargs):
         if not self.slug:
