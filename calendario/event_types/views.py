@@ -40,7 +40,12 @@ class EventTypeListView(RequierePermisoMixin, ListView):
             pk = q.lstrip('#')
             qs = qs.filter(pk=int(pk)) if pk.isdigit() else qs.none()
         elif q:
-            qs = qs.filter(nombre__icontains=q)
+            titulos = Q(nombre_publico__icontains=q) | Q(nombre_publico='', nombre__icontains=q)
+            if self.request.user.es_admin:
+                titulos |= Q(nombre__icontains=q)
+            else:
+                titulos |= Q(host=self.request.user, nombre__icontains=q)
+            qs = qs.filter(titulos)
 
         organizadores = [v for v in self.request.GET.getlist('organizador') if v.isdigit()]
         if organizadores:
@@ -193,6 +198,9 @@ class EventTypeCreateView(RequierePermisoMixin, CreateView):
     template_name = 'pages/panel/event_types/form.html'
     success_url = reverse_lazy('panel_event_types:event_type_list')
 
+    def get_form_kwargs(self):
+        return {**super().get_form_kwargs(), 'user': self.request.user}
+
     def get_context_data(self, **kwargs):
         ctx = super().get_context_data(**kwargs)
         ctx['hosts_disponibles'] = _hosts_disponibles_context()
@@ -246,6 +254,9 @@ class EventTypeUpdateView(RequierePermisoMixin, UpdateView):
     form_class = EventTypeForm
     template_name = 'pages/panel/event_types/form.html'
     success_url = reverse_lazy('panel_event_types:event_type_list')
+
+    def get_form_kwargs(self):
+        return {**super().get_form_kwargs(), 'user': self.request.user}
 
     def _es_supervisor_del_evento(self, obj):
         from calendario.grupos.utils import miembros_de_mis_grupos
@@ -362,7 +373,7 @@ class EventTypeUpdateView(RequierePermisoMixin, UpdateView):
             # error al usuario, así que se traga y se deja caducar por TTL.
             transaction.on_commit(lambda: _invalidar_slots_sin_romper(obj.pk))
         self.object = obj
-        messages.success(self.request, f"Tipo de evento '{obj.nombre}' actualizado.")
+        messages.success(self.request, f"Tipo de evento '{obj.titulo_para(self.request.user)}' actualizado.")
         return redirect(self.get_success_url())
 
 
@@ -428,5 +439,5 @@ class EventTypeToggleActivoView(RequierePermisoMixin, View):
         obj.activo = not obj.activo
         obj.save(update_fields=['activo', 'fecha_actualizacion'])
         estado = 'activado' if obj.activo else 'desactivado'
-        messages.success(request, f"Tipo de evento '{obj.nombre}' {estado}.")
+        messages.success(request, f"Tipo de evento '{obj.titulo_para(request.user)}' {estado}.")
         return redirect('panel_event_types:event_type_list')
