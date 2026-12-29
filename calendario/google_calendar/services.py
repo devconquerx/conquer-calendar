@@ -278,9 +278,8 @@ def construir_titulo_evento(et, nombre_invitado, host=None):
     ser configurable por tipo de evento. El campo sigue en el modelo para no tocar
     la base de datos.
 
-    Igual que Calendly, la app NUNCA añade nada más al título. Si quieres que las
-    reservas de un tipo de evento se puedan pisar entre sí, mete la palabra/emoji
-    de las reglas free/busy en el NOMBRE del tipo de evento.
+    El evento se comparte con el invitado: se usa el título público, o el privado
+    cuando no hay uno público. Las reglas free/busy se aplican al título visible.
 
     Se expone aparte de `_titulo_evento` porque al crear la reserva hay que saber
     el título antes de que exista el evento en Google (ver `crear_reserva`).
@@ -292,8 +291,8 @@ def construir_titulo_evento(et, nombre_invitado, host=None):
     elif nombre_host:
         personas = nombre_host
     if not personas:
-        return et.nombre
-    return f'{personas} - {et.nombre}'
+        return et.titulo_publico
+    return f'{personas} - {et.titulo_publico}'
 
 
 def _html_a_texto(html):
@@ -344,7 +343,7 @@ def _descripcion_evento(reserva, meet_url=''):
     return '\n\n'.join(filter(None, [
         contacto,
         'Nombre del evento:',
-        et.nombre,
+        et.titulo_publico,
         # La descripción va suelta, sin etiqueta que la anuncie.
         _html_a_texto(et.descripcion),
         meet,
