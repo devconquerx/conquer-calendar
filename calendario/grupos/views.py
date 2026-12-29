@@ -317,7 +317,7 @@ class MiembroEventosView(LoginRequiredMixin, View):
         eventos = [
             {
                 'id': et.pk,
-                'nombre': et.nombre,
+                'nombre': et.titulo_para(request.user),
                 'activo': et.activo,
                 'duracion': et.duracion_minutos,
                 'creador': et.host.nombre_display(),
