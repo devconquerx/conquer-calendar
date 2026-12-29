@@ -31,9 +31,8 @@ logger = logging.getLogger(__name__)
 MAX_VENTANA_DIAS = 60
 UTC = ZoneInfo('UTC')
 
-# Tope de reservas activas que admite un mismo horario cuando las reglas free/busy
-# lo dejan abierto. Configurar palabras en el tipo de evento ya significa "aquí se
-# puede reservar encima"; el tope no se expone en el panel porque siempre es 2.
+# Tope de reservas activas por hora de inicio, tanto con doble reserva explícita
+# como con las reglas antiguas por palabras.
 MAX_RESERVAS_POR_SLOT = 2
 
 
@@ -89,10 +88,14 @@ def _obtener_busy_intervalos_con_fallback(host, desde_utc, hasta_utc, palabras_i
     return obtener_busy_intervalos(host.email, desde_utc, hasta_utc)
 
 
-def _abiertas_para_event_type(host, reservas, palabras_ignorar, desde_utc, hasta_utc):
+def _abiertas_para_event_type(host, reservas, palabras_ignorar, desde_utc, hasta_utc,
+                             permite_doble_reserva=False):
     """
     Devuelve `esta_abierta(reserva)`: True si esa reserva NO debe bloquear el
     hueco para el tipo de evento que se está consultando.
+
+    Con doble reserva explícita se ignoran los títulos. El llamante sigue
+    aplicando el cupo de dos reservas por hora de inicio.
 
     Manda el título real del evento en Google Calendar comparado contra
     `palabras_ignorar` (las reglas del tipo consultado), igual que ya se hace con
@@ -103,6 +106,10 @@ def _abiertas_para_event_type(host, reservas, palabras_ignorar, desde_utc, hasta
     sincronizar, o el host lo borró en Google) no hay título que comparar y se
     usa `permite_overbooking`, el flag que dejó el sync al crearla.
     """
+    if permite_doble_reserva:
+        # El modo explícito sustituye por completo las reglas de títulos y abre
+        # también las reservas anteriores a la migración, sin modificar sus datos.
+        return lambda r: True
     if not reservas:
         return lambda r: False
 
@@ -280,6 +287,7 @@ def _calcular_slots_para_host(event_type, host, fecha_desde, fecha_hasta, busy_o
     esta_abierta = _abiertas_para_event_type(
         host, reservas, palabras_ignorar,
         desde_utc - timedelta(hours=24), hasta_utc + timedelta(hours=24),
+        permite_doble_reserva=event_type.permite_doble_reserva,
     )
     abiertas_por_inicio = Counter(
         r.inicio_utc for r in reservas if esta_abierta(r)
@@ -292,7 +300,11 @@ def _calcular_slots_para_host(event_type, host, fecha_desde, fecha_hasta, busy_o
 
     # Los eventos externos de GCal bloquean solo su tiempo real, sin buffer.
     # El buffer solo aplica alrededor de reservas confirmadas (igual que Calendly).
-    if busy_override is not None:
+    if event_type.permite_doble_reserva:
+        # Sin comparación de títulos ni dependencia de la sincronización de
+        # Google. El cupo de nuestras reservas sigue aplicándose arriba.
+        busy_intervalos = []
+    elif busy_override is not None:
         busy_intervalos = list(busy_override)
     else:
         busy_intervalos = list(_obtener_busy_intervalos_con_fallback(
@@ -1109,15 +1121,15 @@ def crear_reserva(event_type, inicio_utc, nombre_invitado, email_invitado,
 
         host_elegido = _seleccionar_host_round_robin(et, candidatos)
         fin_utc = inicio_utc + timedelta(minutes=et.duracion_minutos)
+        # Serializa la comprobación del cupo entre tipos distintos que comparten
+        # organizador; el bloqueo del tipo de evento por sí solo no los coordina.
+        type(host_elegido).objects.select_for_update().get(pk=host_elegido.pk)
 
-        # Reglas free/busy (estilo Calendly): la reserva queda "abierta" (se puede
-        # reservar encima) solo si el título que va a llevar su evento en Google
-        # Calendar matchea alguna de las palabras configuradas. La app no toca el
-        # título: para que un tipo de evento se pise a sí mismo, la palabra va en
-        # el nombre del tipo de evento. El host cierra un horario concreto
-        # quitándole la palabra a ese evento en Google (lo reconcilia el sync).
+        # El modo explícito no consulta títulos. En el modo antiguo, la reserva
+        # nace abierta solo si su título en Google contiene alguna palabra de las
+        # reglas. La app no añade palabras al título por su cuenta.
         nombre_invitado = nombre_invitado.strip()
-        abierta = titulo_libera_horario(
+        abierta = et.permite_doble_reserva or titulo_libera_horario(
             construir_titulo_evento(et, nombre_invitado, host_elegido),
             et.gcal_palabras_ignorar_lista,
         )
@@ -1140,13 +1152,14 @@ def crear_reserva(event_type, inicio_utc, nombre_invitado, email_invitado,
             libera = _abiertas_para_event_type(
                 host_elegido, existentes, et.gcal_palabras_ignorar_lista,
                 inicio_utc, fin_utc,
+                permite_doble_reserva=et.permite_doble_reserva,
             )
             if (len(existentes) >= MAX_RESERVAS_POR_SLOT
                     or not all(libera(r) for r in existentes)):
                 raise SlotNoDisponibleError("Ese slot ya no está disponible.")
             abierta = True
 
-        if hay_conflicto_calendario(
+        if not et.permite_doble_reserva and hay_conflicto_calendario(
             host_elegido.email, inicio_utc, fin_utc, et.gcal_palabras_ignorar_lista,
         ):
             raise SlotNoDisponibleError("Ese slot ya no está disponible.")

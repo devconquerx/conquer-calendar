@@ -253,10 +253,9 @@ class Reserva(models.Model):
     asistencia_confirmada = models.BooleanField(default=False)
     asistencia_confirmada_en = models.DateTimeField(null=True, blank=True)
 
-    # Reglas free/busy: cuando el evento de esta reserva en Google Calendar lleva
-    # alguna de las palabras/emojis configuradas en el tipo de evento, el sync
-    # marca este flag y la reserva deja de contar para la unicidad (host,
-    # inicio_utc), permitiendo reservar encima (overbooking, como Calendly).
+    # La doble reserva explícita o las reglas antiguas por palabras marcan este
+    # flag. La reserva deja de contar para la unicidad (host, inicio_utc), pero
+    # el servicio sigue aplicando el cupo de dos reservas por hora de inicio.
     # Default False -> los eventos normales mantienen la protección anti doble
     # booking intacta.
     permite_overbooking = models.BooleanField(default=False)
