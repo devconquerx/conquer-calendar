@@ -256,7 +256,7 @@ def _valores_reserva(reserva, plantilla):
         'nombre': partes_nombre[0] if partes_nombre else '',
         'nombre_invitado': reserva.nombre_invitado or '',
         'nombre_host': reserva.host.get_full_name() or reserva.host.username,
-        'nombre_evento': reserva.event_type.nombre,
+        'nombre_evento': reserva.event_type.titulo_publico,
         'fecha': f'{_DIAS_ABREV[inicio.weekday()].lower()} {inicio.day} {_MESES_ABREV[inicio.month - 1]}',
         'hora': f'{inicio.hour}:{inicio.minute:02d}',
         'zona': _zona_legible(nombre_zona),
