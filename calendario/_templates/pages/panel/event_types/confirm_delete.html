@@ -1,4 +1,5 @@
 {% extends 'layout/panel.html' %}
+{% load titulos_evento %}
 
 {% block title %}Eliminar tipo de evento · {% endblock %}
 
@@ -8,7 +9,7 @@
         <h3 class="card-title mb-0">Eliminar tipo de evento</h3>
     </div>
     <div class="card-body">
-        <p>¿Eliminar el tipo de evento <strong>{{ object.nombre }}</strong>?</p>
+        <p>¿Eliminar el tipo de evento <strong>{{ object|titulo_evento:request.user }}</strong>?</p>
         <p class="text-danger">Esta acción no se puede deshacer.</p>
         <form method="post">
             {% csrf_token %}

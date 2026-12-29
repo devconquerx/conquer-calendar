@@ -1,5 +1,6 @@
 {% extends 'layout/panel.html' %}
 {% load static %}
+{% load titulos_evento %}
 
 {% block title %}Tipos de evento · {% endblock %}
 
@@ -144,7 +145,7 @@
                 <!--begin::Header row-->
                 <div class="d-flex align-items-start justify-content-between mb-3">
                     <div>
-                        <h5 class="fw-medium text-gray-900 mb-1">{{ et.nombre }}</h5>
+                        <h5 class="fw-medium text-gray-900 mb-1">{{ et|titulo_evento:request.user }}</h5>
                         <span class="text-muted fs-7">
                             <i class="bi bi-clock me-1"></i>{{ et.duracion_minutos }} minutos
                         </span>
@@ -236,7 +237,7 @@
                     <button type="button"
                             class="btn btn-sm btn-light border share-btn fw-semibold"
                             data-url="{{ request.scheme }}://{{ request.get_host }}{% if et.slug_equipo %}/e/{{ et.slug_equipo }}/{% else %}/{{ et.host.slug }}/{{ et.slug }}/{% endif %}"
-                            data-title="{{ et.nombre }}"
+                            data-title="{{ et|titulo_evento:request.user }}"
                             style="font-size:0.78rem;">
                         Compartir
                     </button>
