@@ -1,5 +1,6 @@
 {% extends 'layout/visitante.html' %}
-{% block title %}{{ event_type.nombre }} — {% endblock %}
+{% load titulos_evento %}
+{% block title %}{{ event_type|titulo_evento:request.user }} — {% endblock %}
 
 {% block head_inicio %}
 {% comment %}
@@ -516,7 +517,7 @@ body {
 
     {# ── LEFT PANEL ── #}
     <div class="bk-left">
-      <h1 class="bk-title">{{ event_type.nombre }}</h1>
+      <h1 class="bk-title">{{ event_type|titulo_evento:request.user }}</h1>
       <div class="bk-meta">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
           <circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>
@@ -1604,7 +1605,7 @@ setTimeout(function () {
   <div class="bk-modal" role="dialog" aria-modal="true" aria-labelledby="bk-modal-title">
     <h3 id="bk-modal-title">Ya tienes una reserva</h3>
     <p>
-      Detectamos que ya tienes una reserva confirmada para <strong>{{ event_type.nombre }}</strong>:
+      Detectamos que ya tienes una reserva confirmada para <strong>{{ event_type|titulo_evento:request.user }}</strong>:
     </p>
     <div class="bk-modal-existing">
       <strong>{{ duplicado_inicio_dia }}</strong><br>
