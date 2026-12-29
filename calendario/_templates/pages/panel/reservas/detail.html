@@ -1,4 +1,5 @@
 {% extends 'layout/panel.html' %}
+{% load titulos_evento %}
 {% load tz %}
 {% load static %}
 
@@ -83,7 +84,7 @@
             <div class="flex-grow-1">
                 <div class="fw-semibold text-gray-900 fs-4">{{ reserva.nombre_invitado }}</div>
                 <div class="text-muted fs-7 d-flex flex-wrap align-items-center gap-3 mt-1">
-                    <span><i class="bi bi-calendar3-event me-1"></i>{{ reserva.event_type.nombre }}</span>
+                    <span><i class="bi bi-calendar3-event me-1"></i>{{ reserva.event_type|titulo_evento:request.user }}</span>
                     <span><i class="bi bi-clock me-1"></i>{{ rango_host.fecha }}, {{ rango_host.hora_inicio }} – {{ rango_host.hora_fin }}</span>
                 </div>
             </div>
@@ -111,7 +112,7 @@
             <span class="rd-icono"><i class="bi bi-calendar3-event"></i></span>
             <div>
                 <div class="rd-label">Tipo de evento</div>
-                <div class="rd-valor"><strong>{{ reserva.event_type.nombre }}</strong></div>
+                <div class="rd-valor"><strong>{{ reserva.event_type|titulo_evento:request.user }}</strong></div>
             </div>
         </div>
         <div class="rd-campo">

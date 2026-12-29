@@ -1,4 +1,5 @@
 {% extends 'layout/panel.html' %}
+{% load titulos_evento %}
 {% load i18n tz %}
 
 {% block title %}Dashboard · {% endblock %}
@@ -131,7 +132,7 @@
                             {% endtimezone %}
                         </td>
                         <td>
-                            <span class="fw-semibold text-dark">{{ r.event_type.nombre }}</span>
+                            <span class="fw-semibold text-dark">{{ r.event_type|titulo_evento:request.user }}</span>
                         </td>
                         <td>
                             <span class="fw-semibold text-dark d-block">{{ r.nombre_invitado }}</span>

@@ -1,4 +1,5 @@
 {% extends 'layout/panel.html' %}
+{% load titulos_evento %}
 {% load tz %}
 
 {% block title %}Registro de cancelaciones · {% endblock %}
@@ -64,7 +65,7 @@
                         </td>
                         <td class="text-nowrap">
                             {{ c.reserva.inicio_utc|localtime|date:"d/m/Y H:i" }}
-                            <div class="text-muted fs-8">{{ c.reserva.event_type.nombre|truncatechars:38 }}</div>
+                            <div class="text-muted fs-8">{{ c.reserva.event_type|titulo_evento:request.user|truncatechars:38 }}</div>
                         </td>
                         <td class="fs-8">{{ c.reserva.host.email }}</td>
                         <td>

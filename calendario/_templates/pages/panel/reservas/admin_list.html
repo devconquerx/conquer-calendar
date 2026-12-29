@@ -1,4 +1,5 @@
 {% extends 'layout/panel.html' %}
+{% load titulos_evento %}
 {% load tz %}
 
 {% block title %}{{ titulo }} · {% endblock %}
@@ -89,7 +90,7 @@
                             {% endtimezone %}
                         </td>
                         <td class="text-gray-700 fw-semibold">{{ r.host.nombre_display }}</td>
-                        <td class="text-gray-600">{{ r.event_type.nombre }}</td>
+                        <td class="text-gray-600">{{ r.event_type|titulo_evento:request.user }}</td>
                         <td class="text-gray-800 fw-medium">{{ r.nombre_invitado }}</td>
                         <td class="text-gray-600">{{ r.email_invitado }}</td>
                         <td class="text-center">
