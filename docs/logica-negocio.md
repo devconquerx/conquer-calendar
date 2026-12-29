@@ -53,12 +53,40 @@ Para cada día en el rango [fecha_desde, fecha_hasta]:
       → slot disponible
 ```
 
+## Doble reserva: migración gradual
+
+Cada tipo de evento tiene dos mecanismos excluyentes:
+
+- **`permite_doble_reserva=False` (valor inicial):** se mantiene el comportamiento
+  anterior, con las reglas de palabras/emojis y su comparación con los títulos de
+  Google Calendar. Los tipos existentes no cambian de modo con la migración.
+- **`permite_doble_reserva=True`:** se permite solapar sin comparar títulos ni
+  consultar los ocupados de Google Calendar. También se puede reservar encima de
+  reservas anteriores, aunque su título no tenga marcas. Se siguen respetando
+  el horario configurado, los días bloqueados, la ventana de reserva y los cupos
+  del evento y del invitado.
+
+Ambos mecanismos mantienen el tope de **dos reservas confirmadas por organizador
+con la misma hora de inicio**, contando reservas de cualquier tipo de evento.
+Este tope cuenta las reservas de la aplicación, no los eventos externos de Google.
+Cancelar una reserva deja libre su plaza.
+
+Al activar el checkbox, las reglas antiguas se deshabilitan en el formulario y en
+el servidor, pero su texto se conserva. Al desactivarlo vuelven a aplicarse.
+Los formularios anteriores que no envían la nueva opción no cambian su valor.
+La sincronización de Google respeta el modo explícito: cambiar el título allí
+no desactiva la doble reserva.
+
 ## Concurrencia de reservas
 
 - `crear_reserva` ejecuta dentro de `transaction.atomic()`.
 - Lock: `EventType.objects.select_for_update().get(pk=id)` — serializa todos los bookings del mismo event_type.
+- Se bloquea también el organizador elegido antes de contar las reservas del
+  horario, para coordinar el cupo entre tipos de evento distintos.
 - Re-validación completa del slot dentro de la transacción.
-- `UniqueConstraint(host, inicio_utc) WHERE estado='confirmada'` como guardrail de BD.
+- `UniqueConstraint(host, inicio_utc) WHERE estado='confirmada' AND permite_overbooking=False`
+  como protección de las reservas exclusivas en la base de datos. El cupo de dos
+  lo comprueba el servicio.
 
 ## Round-robin — algoritmo `least-loaded`
 
