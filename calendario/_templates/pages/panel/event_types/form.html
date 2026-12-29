@@ -1,5 +1,6 @@
 {% extends 'layout/panel.html' %}
 {% load static %}
+{% load titulos_evento %}
 
 {% block title %}{% if object %}Editar tipo de evento{% else %}Nuevo tipo de evento{% endif %} · {% endblock %}
 
@@ -144,7 +145,7 @@
             <i class="bi bi-arrow-left"></i> Tipos de evento
         </a>
         <h2 class="fw-semibold mb-0 d-flex align-items-center gap-3 flex-wrap">
-            {% if object %}Editar: {{ object.nombre }}{% else %}Nuevo tipo de evento{% endif %}
+            {% if object %}Editar: {{ object|titulo_evento:request.user }}{% else %}Nuevo tipo de evento{% endif %}
             {% if object and request.user.es_admin %}
             <span class="badge fs-8 fw-bold" style="background:var(--cx-acento-suave);color:var(--cx-acento);">ID {{ object.id }}</span>
             {% endif %}
@@ -190,8 +191,9 @@
                     </div>
                 </div>
                 <div class="u-seccion-body">
+                    {% if form.nombre %}
                     <div class="mb-5">
-                        <label class="form-label fw-semibold fs-7 required" for="et-nombre">Nombre</label>
+                        <label class="form-label fw-semibold fs-7 required" for="et-nombre">Título privado</label>
                         <input type="text" name="nombre" id="et-nombre"
                                class="form-control{% if form.nombre.errors %} is-invalid{% endif %}"
                                value="{{ form.nombre.value|default:'' }}"
@@ -199,6 +201,18 @@
                         {% if form.nombre.errors %}
                         <div class="invalid-feedback">{{ form.nombre.errors|join:", " }}</div>
                         {% endif %}
+                    </div>
+                    {% endif %}
+                    <div class="mb-5">
+                        <label class="form-label fw-semibold fs-7" for="et-nombre-publico">Título público</label>
+                        <input type="text" name="nombre_publico" id="et-nombre-publico" maxlength="150"
+                               class="form-control{% if form.nombre_publico.errors %} is-invalid{% endif %}"
+                               value="{{ form.nombre_publico.value|default:'' }}"
+                               placeholder="Clase de prueba" />
+                        {% if form.nombre_publico.errors %}
+                        <div class="invalid-feedback">{{ form.nombre_publico.errors|join:", " }}</div>
+                        {% endif %}
+                        <div class="form-text">Si está vacío, se muestra el título privado.</div>
                     </div>
 
                     <div>
@@ -340,16 +354,32 @@
                     <span class="u-seccion-num">3</span>
                     <div>
                         <div class="fw-semibold text-gray-900">Reglas de disponibilidad</div>
-                        <div class="text-muted fs-8">Palabras que hacen que un evento del calendario no bloquee.</div>
+                        <div class="text-muted fs-8">Doble reserva directa o reglas antiguas por palabras.</div>
                     </div>
                 </div>
                 <div class="u-seccion-body">
+                    <div class="et-switch">
+                        <div class="flex-grow-1">
+                            <label class="form-label fw-semibold fs-7" for="permite_doble_reserva">¿Permite doble reserva?</label>
+                            <div class="text-muted fs-8">Permite reservar encima de los eventos del calendario sin depender del título. Máximo dos reservas por organizador con la misma hora de inicio.</div>
+                        </div>
+                        <input type="hidden" name="{{ form.permite_doble_reserva.html_name }}_presente" value="1">
+                        <label class="form-check form-switch form-check-custom form-check-solid">
+                            <input class="form-check-input" type="checkbox" id="permite_doble_reserva"
+                                   name="{{ form.permite_doble_reserva.html_name }}"
+                                   {% if form.permite_doble_reserva.value %}checked{% endif %}>
+                        </label>
+                    </div>
+                    <p class="text-muted fs-8 mt-2" id="doble-reserva-ayuda">
+                        Al activarlo, las reglas por palabras no se aplican. Se conservan para volver a usarlas al desactivarlo.
+                    </p>
                     <label class="form-label fw-semibold fs-7 d-flex align-items-center gap-2" for="gcal_palabras_ignorar">
                         Reglas de disponibilidad (libre / ocupado)
                         <i class="bi bi-info-circle u-info"
-                           title="Una por línea. Si un evento de Google Calendar lleva alguna de estas palabras en el título, no bloquea: se puede agendar encima (máximo 2 por hora). Al quitársela, vuelve a bloquear. La app nunca añade la palabra por su cuenta: si quieres que las reservas de este tipo se pisen entre sí, ponla en el nombre del tipo de evento (ej. 🔓 Clase de prueba)."></i>
+                            title="Solo se aplican si la doble reserva está desactivada. Una por línea. Si un evento de Google Calendar lleva alguna de estas palabras en el título, no bloquea: se puede agendar encima (máximo dos reservas con la misma hora de inicio). Para liberar las reservas de este tipo, pon la palabra en su título público, o en el privado si no hay público."></i>
                     </label>
                     <textarea name="gcal_palabras_ignorar" id="gcal_palabras_ignorar" rows="3"
+                              {% if form.gcal_palabras_ignorar.field.disabled %}disabled{% endif %}
                               class="form-control{% if form.gcal_palabras_ignorar.errors %} is-invalid{% endif %}"
                               placeholder="🔓&#10;libre">{{ form.gcal_palabras_ignorar.value|default:'' }}</textarea>
                     {% if form.gcal_palabras_ignorar.errors %}
@@ -357,7 +387,7 @@
                     {% endif %}
                     <div class="text-muted fs-8 mt-2">
                         Una por línea. Para que las reservas de este evento se puedan pisar entre sí,
-                        pon la palabra en el <b>nombre del tipo de evento</b>.
+                        pon la palabra en el <b>título público</b> (o en el privado si no hay público).
                     </div>
                 </div>
             </div>
@@ -900,9 +930,23 @@ por debajo de la cabecera. Sus inputs no llevan name, así que no se envían.
 <!--end::Modal prioridad round-robin-->
 
 <script>
+// Los dos mecanismos son excluyentes; deshabilitar no borra el texto guardado.
+(function () {
+  var doble = document.getElementById('permite_doble_reserva');
+  var reglas = document.getElementById('gcal_palabras_ignorar');
+  if (!doble || !reglas) return;
+  function refrescarReglas() {
+    reglas.disabled = doble.checked;
+    reglas.setAttribute('aria-describedby', 'doble-reserva-ayuda');
+  }
+  doble.addEventListener('change', refrescarReglas);
+  refrescarReglas();
+})();
+
 // Vista previa en vivo de la tarjeta lateral.
 (function () {
   var nombre   = document.getElementById('et-nombre');
+  var publico  = document.getElementById('et-nombre-publico');
   var duracion = document.getElementById('et-duracion');
   var equipo   = document.getElementById('es_equipo');
   var activo   = document.getElementById('activo');
@@ -913,7 +957,8 @@ por debajo de la cabecera. Sus inputs no llevan name, así que no se envían.
   var preEstado = document.getElementById('et-estado-badge');
 
   function refrescar() {
-    preNombre.textContent = (nombre.value || '').trim() || 'Sin nombre';
+    preNombre.textContent = (publico.value || '').trim()
+      || (nombre ? nombre.value.trim() : '') || 'Sin título';
     preDur.textContent = duracion.value ? duracion.value + ' minutos' : '—';
     preTipo.textContent = equipo && equipo.checked ? 'Equipo' : 'Individual';
     var on = activo && activo.checked;
@@ -921,7 +966,7 @@ por debajo de la cabecera. Sus inputs no llevan name, así que no se envían.
     preEstado.className = 'badge fs-8 ' + (on ? 'badge-light-success' : 'badge-light-danger');
   }
 
-  [nombre, duracion].forEach(function (el) { if (el) el.addEventListener('input', refrescar); });
+  [nombre, publico, duracion].forEach(function (el) { if (el) el.addEventListener('input', refrescar); });
   [equipo, activo].forEach(function (el) { if (el) el.addEventListener('change', refrescar); });
   refrescar();
 })();
