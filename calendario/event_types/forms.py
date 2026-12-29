@@ -95,7 +95,7 @@ class EventTypeForm(forms.ModelForm):
     class Meta:
         model = EventType
         fields = [
-            'nombre', 'descripcion', 'duracion_minutos',
+            'nombre', 'nombre_publico', 'descripcion', 'duracion_minutos',
             'incremento_inicio_minutos',
             'buffer_antes_minutos', 'buffer_despues_minutos',
             'aviso_minimo_minutos', 'aviso_maximo_dias',
@@ -107,7 +107,7 @@ class EventTypeForm(forms.ModelForm):
             'sms_activo', 'sms_mensaje', 'sms_usar_horas_correo',
             'sms_recordatorio_1_horas', 'sms_recordatorio_2_horas',
             'confirmacion_tipo', 'confirmacion_url',
-            'gcal_palabras_ignorar',
+            'permite_doble_reserva', 'gcal_palabras_ignorar',
         ]
         widgets = {
             'descripcion': forms.Textarea(attrs={'rows': 3}),
@@ -137,7 +137,20 @@ class EventTypeForm(forms.ModelForm):
         return sms.VARIABLES
 
     def __init__(self, *args, **kwargs):
+        user = kwargs.pop('user', None)
         super().__init__(*args, **kwargs)
+        campo_doble = self.add_prefix('permite_doble_reserva')
+        configura_doble = campo_doble in self.data or f'{campo_doble}_presente' in self.data
+        self._doble_reserva = (
+            self.fields['permite_doble_reserva'].clean(self.data.get(campo_doble))
+            if self.is_bound and configura_doble else self.instance.permite_doble_reserva
+        )
+        # Un campo deshabilitado no se envía. Django conserva el valor inicial
+        # también ante un POST manipulado que intente cambiar las reglas antiguas.
+        self.fields['gcal_palabras_ignorar'].disabled = self._doble_reserva
+        if user is not None and self.instance.pk and not self.instance.puede_ver_titulo_privado(user):
+            # No basta con esconder el input: tampoco se acepta un POST manipulado.
+            self.fields.pop('nombre')
         self.fields['hosts'].queryset = _hosts_queryset()
         # Igual que los buffers y los avisos: no todas las vistas del panel
         # reenvían el formulario entero, y un campo obligatorio de más rompe el
@@ -159,6 +172,19 @@ class EventTypeForm(forms.ModelForm):
                     .filter(event_type=self.instance)
                     .values_list('host_id', flat=True)
                 )
+
+    def clean_permite_doble_reserva(self):
+        return self._doble_reserva
+
+    def clean_gcal_palabras_ignorar(self):
+        if self.add_prefix('gcal_palabras_ignorar') not in self.data:
+            return self.instance.gcal_palabras_ignorar
+        return self.cleaned_data.get('gcal_palabras_ignorar', '')
+
+    def clean_nombre_publico(self):
+        if self.add_prefix('nombre_publico') not in self.data:
+            return self.instance.nombre_publico
+        return self.cleaned_data.get('nombre_publico', '')
 
     def clean_buffer_antes_minutos(self):
         v = self.cleaned_data.get('buffer_antes_minutos')
