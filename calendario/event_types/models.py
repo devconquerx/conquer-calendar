@@ -65,6 +65,21 @@ class EventType(models.Model):
             "00:00, no hora a hora conforme avanza el reloj."
         ),
     )
+    ampliar_disponibilidad = models.BooleanField(
+        default=False,
+        verbose_name='Abrir más días si queda poca disponibilidad',
+    )
+    ampliacion_umbral_slots = models.PositiveIntegerField(
+        default=0,
+        verbose_name='Ampliar cuando queden estos slots o menos',
+        help_text='Horarios distintos disponibles en el rango normal, no plazas por organizador.',
+    )
+    ampliacion_dias = models.PositiveSmallIntegerField(
+        default=3,
+        validators=[MinValueValidator(1), MaxValueValidator(365)],
+        verbose_name='Días adicionales que se abren',
+        help_text='Se añaden una sola vez al rango normal, aunque no aporten suficientes slots.',
+    )
     # Hasta dónde se puede reservar. Dos modos excluyentes, como en Calendly:
     #   'rolling' -> los próximos N días desde ahora mismo (aviso_maximo_dias);
     #   'fechas'  -> un rango fijo con fecha de inicio y de fin, para eventos que
@@ -419,6 +434,12 @@ class EventType(models.Model):
         super().save(*args, **kwargs)
 
     def clean(self):
+        if (self.ampliar_disponibilidad and self.rango_tipo == self.RANGO_ROLLING
+                and self.aviso_maximo_dias is not None and self.ampliacion_dias is not None
+                and self.aviso_maximo_dias + self.ampliacion_dias > 365):
+            raise ValidationError({
+                'ampliacion_dias': 'El rango normal más la ampliación no puede superar 365 días.',
+            })
         if self.precio is not None and self.precio < 0:
             raise ValidationError({'precio': 'El precio no puede ser negativo.'})
         if self.rango_tipo == self.RANGO_FECHAS:
@@ -529,7 +550,12 @@ class EventType(models.Model):
         """
         if self.usa_rango_de_fechas:
             return max(hoy_local, self.rango_fecha_inicio), self.rango_fecha_fin
-        return hoy_local, hoy_local + timedelta(days=self.aviso_maximo_dias)
+        dias = self.aviso_maximo_dias
+        if self.ampliar_disponibilidad and self.rango_tipo == self.RANGO_ROLLING:
+            from calendario.bookings.services import debe_ampliar_disponibilidad
+            if debe_ampliar_disponibilidad(self):
+                dias += self.ampliacion_dias
+        return hoy_local, hoy_local + timedelta(days=dias)
 
     @property
     def gcal_palabras_ignorar_lista(self):
