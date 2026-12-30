@@ -92,6 +92,7 @@ MIDDLEWARE = [
     'calendario.core.respaldo.RespaldoRequestsMiddleware',
     'calendario.users.middleware.StripTrailingDotHostMiddleware',
     'calendario.funnels.middleware.AppBasePathMiddleware',
+    'calendario.funnels.gpc.PreferenciaGPC',
     'calendario.funnels.middleware.FunnelPublicCoopMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     # Antes del CsrfViewMiddleware: marca la petición como exenta cuando trae un

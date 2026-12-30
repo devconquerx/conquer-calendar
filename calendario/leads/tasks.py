@@ -5,6 +5,7 @@ from celery import shared_task
 from django.conf import settings
 from django.utils import timezone
 from calendario.funnels.consentimiento import CONVERSION_SIN_COOKIES
+from calendario.funnels import gpc
 
 logger = logging.getLogger(__name__)
 
@@ -39,6 +40,8 @@ def process_meta_capi(self, lead_id, esperas=0):
     if (lead.marketing_permitido is False
             and not lead.tags.filter(name=CONVERSION_SIN_COOKIES).exists()):
         return
+    if gpc.excluido(lead.email):
+        return
     meta_capi.push_lead(lead)
     lead.tags.add('meta_capi_done')
     logger.info('Lead %s: meta_capi_done', lead_id)
@@ -53,6 +56,8 @@ def process_tiktok_events(self, lead_id):
     if (lead.marketing_permitido is False
             and not lead.tags.filter(name=CONVERSION_SIN_COOKIES).exists()):
         return
+    if gpc.excluido(lead.email):
+        return
     tiktok_events.push_lead(lead)
     lead.tags.add('tiktok_events_done')
     logger.info('Lead %s: tiktok_events_done', lead_id)
@@ -65,6 +70,8 @@ def process_google_ads(self, lead_id):
 
     lead = Lead.objects.get(pk=lead_id)
     if lead.marketing_permitido is False and not lead.tags.filter(name=GOOGLE_ADS_CLICK_DENIED).exists():
+        return
+    if gpc.excluido(lead.email):
         return
     aceptado = google_ads.push_lead(lead)
     tag = 'google_ads_done' if aceptado else 'google_ads_failed'
@@ -205,7 +212,10 @@ def dispatch_lead_tasks(lead_id):
     google_on = is_from_google(lead) and (
         bool(lead.gclid or lead.gbraid or lead.wbraid) if sin_cookies else not es_legal
     )
-    if sin_cookies and (lanzamiento or meta_on or tiktok_on):
+    excluir = gpc.excluido(lead.email)
+    if excluir:
+        meta_on = tiktok_on = google_on = False
+    if not excluir and sin_cookies and (lanzamiento or meta_on or tiktok_on):
         lead.tags.add(CONVERSION_SIN_COOKIES)
     if not lanzamiento and sin_cookies and google_on:
         lead.tags.add(GOOGLE_ADS_CLICK_DENIED)
@@ -216,7 +226,7 @@ def dispatch_lead_tasks(lead_id):
         # El CRM sigue enviando los lanzamientos con cookies autorizadas.
         # Para los nuevos registros sin cookies, el CRM conserva su guardia;
         # este calendario envía los eventos con el mismo ID del formulario.
-        if sin_cookies:
+        if sin_cookies and not excluir:
             process_meta_capi.delay(lead_id)
             process_tiktok_events.delay(lead_id)
         process_crm_send.delay(lead_id)
@@ -272,7 +282,9 @@ def sweep_incomplete_leads():
     # Sin `.iterator(chunk_size=200)`: con él Django repite el prefetch de tags
     # por cada bloque de 200 (~20 queries por pasada, FUNNELS-F2/CJ). Son los
     # leads de 24 h —unos miles—, así que caben en memoria de una vez.
+    exclusiones = gpc.exclusiones()
     for lead in leads:
+        excluir = gpc.clave_email(lead.email or '') in exclusiones
         # .all() reutiliza la caché de prefetch_related; .names() la descarta y
         # relanza un values_list por cada lead (N+1).
         tag_names = set(t.name for t in lead.tags.all())
@@ -283,7 +295,7 @@ def sweep_incomplete_leads():
             requeued += 1
 
         if es_lead_de_lanzamiento(lead):
-            if CONVERSION_SIN_COOKIES in tag_names:
+            if not excluir and CONVERSION_SIN_COOKIES in tag_names:
                 if not tag_names & {'meta_capi_done', 'meta_capi_failed'}:
                     process_meta_capi.delay(lead.pk)
                     requeued += 1
@@ -301,7 +313,7 @@ def sweep_incomplete_leads():
         es_legal = get_school_code(lead) == 'cg'
 
         permite_ads = lead.marketing_permitido is not False
-        envia_conversion = permite_ads or CONVERSION_SIN_COOKIES in tag_names
+        envia_conversion = not excluir and (permite_ads or CONVERSION_SIN_COOKIES in tag_names)
         if envia_conversion and (fires_pixel_lead(lead) or is_from_meta(lead)) and 'meta_capi_done' not in tag_names and 'meta_capi_failed' not in tag_names:
             process_meta_capi.delay(lead.pk)
             requeued += 1
@@ -310,7 +322,7 @@ def sweep_incomplete_leads():
             process_tiktok_events.delay(lead.pk)
             requeued += 1
 
-        if (((permite_ads and not es_legal) or GOOGLE_ADS_CLICK_DENIED in tag_names)
+        if (not excluir and ((permite_ads and not es_legal) or GOOGLE_ADS_CLICK_DENIED in tag_names)
                 and is_from_google(lead)
                 and 'google_ads_done' not in tag_names and 'google_ads_failed' not in tag_names):
             process_google_ads.delay(lead.pk)

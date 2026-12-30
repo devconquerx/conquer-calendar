@@ -604,7 +604,8 @@ class TeamBookingFormView(View):
         tz_ref = ZoneInfo(event_type.host.timezone)
         tz_visitante = _tz_visitante(request, tz_ref)
         nombre_final, email_final = _identidad(form, invitado)
-        permite_cookies = consentimiento.permite_marketing(request)
+        excluir = consentimiento.gpc.registrar(request, request.POST, email_final)
+        permite_cookies = not excluir and consentimiento.permite_marketing(request)
         from calendario.leads.visitor_ip import event_ip
         meta_directo = None
         if permite_cookies and event_type.crm_destino == 'schedule' and event_type.confirmacion_tipo == 'default':
@@ -621,7 +622,7 @@ class TeamBookingFormView(View):
                 tracking={
                     'url': form.cleaned_data.get('url', ''),
                     'marketing_permitido': permite_cookies,
-                    'visitor_ip': event_ip(request, request.POST) or None,
+                    'visitor_ip': None if excluir else event_ip(request, request.POST) or None,
                     'setter': form.cleaned_data.get('setter', ''),
                     # El enlace directo no pasa por el funnel. Schedule necesita
                     # su propio ID incluso cuando el invitado ya tiene un Lead.
@@ -649,7 +650,7 @@ class TeamBookingFormView(View):
                 f'cqx_reserva_{reserva.pk}', reserva.event_id, httponly=True,
                 secure=request.is_secure(), samesite='Lax', path=response.url,
             )
-        elif (not permite_cookies and not reserva.reutilizada
+        elif (not excluir and not permite_cookies and not reserva.reutilizada
               and event_type.crm_destino == 'schedule' and event_type.confirmacion_tipo == 'default'):
             response['Location'] = response.url + '?' + urlencode({
                 'pixel': _FIRMA_PIXEL_RESERVA.sign(str(reserva.pk)),
@@ -738,7 +739,8 @@ class ConfirmacionView(View):
 
             contexto = build_schedule_ctx(reserva, para_meta=True)
             escuela = contexto.school_code
-            permitido = consentimiento.permite_marketing(request) and escuela in SCHOOL_PIXEL_META
+            permitido = (consentimiento.permite_marketing(request) and escuela in SCHOOL_PIXEL_META
+                         and not consentimiento.gpc.excluido(reserva.email_invitado))
             reclamada = Reserva.objects.filter(
                 pk=reserva.pk, meta_directo='pendiente', es_reagendamiento=False,
                 estado=Reserva.Estado.CONFIRMADA,
@@ -751,7 +753,9 @@ class ConfirmacionView(View):
                 })
                 registrar_conversion(request, reserva.event_id, escuela, 'Schedule', True, ruta='meta_img_html')
                 transaction.on_commit(lambda: process_schedule_meta_capi.delay(reserva.pk), robust=True)
-        if self._reclamar_pixel_sin_cookies(reserva, request.GET.get('pixel', '')):
+        if (not consentimiento.gpc.activo(request) and request.GET.get('pixel')
+                and not consentimiento.gpc.excluido(reserva.email_invitado)
+                and self._reclamar_pixel_sin_cookies(reserva, request.GET['pixel'])):
             contexto = build_schedule_ctx(reserva, para_meta=True)
             escuela = contexto.school_code
             if escuela in SCHOOL_PIXEL_META:

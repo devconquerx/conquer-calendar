@@ -27,6 +27,7 @@
   // ---------------------------------------------------------------- guardado
 
   function leer() {
+    if (w.cqxGPC) return { v: cfg.version, m: 0, s: 0, p: 0, a: 'gpc' };
     var m = d.cookie.match('(^|;)\\s*' + COOKIE + '\\s*=\\s*([^;]+)');
     if (!m) return null;
     try {
@@ -120,6 +121,7 @@
   }
 
   function decidir(c, accion) {
+    if (w.cqxGPC) return ocultar();
     quitarEscuchas();
     guardar(c, accion);
     comunicar(c);
@@ -173,6 +175,16 @@
 
   // ---------------------------------------------------------------- arranque
 
+  if (w.cqxGPC) {
+    comunicar(todas(false));
+    var aviso = d.createElement('div');
+    aviso.setAttribute('role', 'status');
+    aviso.textContent = 'GPC respetado · Seguimiento publicitario desactivado';
+    aviso.style.cssText = 'padding:8px;text-align:center;background:#fff;color:#333;font:12px sans-serif';
+    d.body.appendChild(aviso);
+    w.cqxConsent.abrir = function () { aviso.scrollIntoView({block: 'center'}); };
+    return;
+  }
   var guardado = cfg.forzar ? null : leer();   // con ?debug=1 se ignora lo guardado
   if (guardado) {
     comunicar({ preferences: !!guardado.p, statistics: !!guardado.s, marketing: !!guardado.m });

@@ -30,6 +30,7 @@
   }
 
   w.cqxIPv6 = function (maxAge) {
+    if (w.cqxGPC) return Promise.resolve('');
     if (pending) return pending;
     if (Date.now() - checked < maxAge) return Promise.resolve(last);
     pending = (async function () {

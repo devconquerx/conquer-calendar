@@ -573,7 +573,7 @@ class CheckoutApp {
     // Aquí podemos agregar lógica adicional si es necesaria
 
     // Ejemplo: tracking de conversión
-    if (window.gtag && response.sale_uuid) {
+    if (!window.cqxGPC && navigator.globalPrivacyControl !== true && window.gtag && response.sale_uuid) {
       gtag('event', 'purchase', {
         'transaction_id': response.sale_uuid,
         'value': response.amount || 0,

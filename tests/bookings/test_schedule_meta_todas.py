@@ -51,6 +51,21 @@ class ScheduleMetaParaTodasTests(TestCase):
             for p in ps: p.stop()
         meta.assert_called_once_with(reserva.pk)
 
+    def test_gpc_no_se_reenvia_ni_con_tag_sin_cookies(self):
+        from calendario.bookings import tasks
+        from calendario.funnels import gpc
+        reserva = self._reserva_sin_meta()
+        gpc.excluido(reserva.email_invitado, registrar=True)
+        with patch('celery.app.task.Task.apply_async'), patch.object(tasks.process_schedule_meta_capi, 'delay') as meta:
+            tasks.dispatch_schedule_tasks(reserva.pk)
+            meta.assert_not_called()
+        reserva.tags.add(tasks.CONVERSION_SIN_COOKIES)
+        with patch('requests.post') as post:
+            tasks.process_schedule_meta_capi(reserva.pk)
+            tasks.process_schedule_google_ads(reserva.pk)
+            tasks.process_schedule_tiktok_events(reserva.pk)
+            post.assert_not_called()
+
     def test_confirmacion_directa_sin_cookies_emite_pixel_una_sola_vez(self):
         from calendario.bookings.views_public import _FIRMA_PIXEL_RESERVA
 

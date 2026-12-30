@@ -72,6 +72,7 @@
      registro NO depende de esto — se dispara al recibir la respuesta del
      servidor, no al cambiar de pantalla. */
   function alDataLayer(datos) {
+    if (window.cqxGPC) return;
     window.dataLayer = window.dataLayer || [];
     window.dataLayer.push(datos);
   }
@@ -185,13 +186,21 @@
     decir('Enviando…');
 
     var ipv6 = window.cqxIPv6Evento && await window.cqxIPv6Evento();
+    if (window.cqxGPC) cuerpo.cqx_gpc = true;
     if (ipv6) cuerpo.ipv6_address = ipv6;
     fetch('/f/api/lead/', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(cuerpo)
     })
-      .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(function (r) {
+        if (!r.ok) throw new Error(r.status);
+        if (r.headers.get('X-CQX-GPC') === '1') {
+          window.cqxGPC = true;
+          window.cqxMarketingPermitido = false;
+        }
+        return r.json();
+      })
       .then(function () {
         decir('¡Listo! Te llevamos al último paso…', 'ok');
         /* Conversión de lanzamiento, contra las acciones y eventos propios de
@@ -199,7 +208,7 @@
            si algo fallara al pintar la de gracias, el registro ya está contado.
            En las páginas que siguen con GTM no existe `cqxPixeles` y aquí no
            pasa nada. */
-        if (window.cqxPixeles) {
+        if (!window.cqxGPC && window.cqxPixeles) {
           window.cqxPixeles.lead({
             event_id: eventId,
             email: email,

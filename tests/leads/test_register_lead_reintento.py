@@ -22,6 +22,43 @@ def _post(client, **extra):
 
 class RegisterLeadReintentoTest(TestCase):
 
+    def test_gpc_anula_aceptacion_y_bloquea_reintentos_sin_cookies(self):
+        from calendario.leads import tasks
+        from calendario.funnels import gpc
+        self.client.cookies['cqx_consent'] = '{"v":1,"m":1,"a":"aceptar"}'
+        self.client.defaults.update(HTTP_SEC_GPC='1', HTTP_CF_IPCOUNTRY='US')
+        resp = _post(self.client, gclid='click', _fbp='fbp', _fbc='fbc', _ttp='ttp', utm_source='GoogleAds')
+        self.assertEqual(resp.cookies['cqx_gpc'].value, '1')
+        lead = Lead.objects.get(pk=resp.json()['id'])
+        self.assertFalse(lead.marketing_permitido)
+        self.assertFalse(lead._fbp or lead._fbc or lead._ttp or lead.gclid)
+        self.assertTrue(gpc.excluido(lead.email.upper()))
+        with patch('celery.app.task.Task.apply_async'), patch.object(tasks.process_crm_send, 'delay') as crm, \
+                patch.object(tasks.process_meta_capi, 'delay') as meta, \
+                patch.object(tasks.process_google_ads, 'delay') as google, \
+                patch.object(tasks.process_tiktok_events, 'delay') as tiktok:
+            tasks.dispatch_lead_tasks(lead.pk)
+            crm.assert_called_once_with(lead.pk)
+            meta.assert_not_called()
+            google.assert_not_called()
+            tiktok.assert_not_called()
+        lead.tags.add(tasks.CONVERSION_SIN_COOKIES, tasks.GOOGLE_ADS_CLICK_DENIED)
+        with patch('requests.post') as post:
+            tasks.process_meta_capi(lead.pk)
+            tasks.process_google_ads(lead.pk)
+            tasks.process_tiktok_events(lead.pk)
+            post.assert_not_called()
+
+    def test_gpc_solo_js_y_persistencia_sin_afectar_otro_visitante(self):
+        from calendario.funnels import gpc
+        self.client.defaults.update(HTTP_CF_IPCOUNTRY='US')
+        _post(self.client, cqx_gpc=True)
+        self.client.cookies.clear()
+        for direccion, permitido in [('ana@ejemplo.com', False), ('otra@ejemplo.com', True)]:
+            r = _post(self.client, email=direccion, event_id='nuevo')
+            self.assertEqual(Lead.objects.get(pk=r.json()['id']).marketing_permitido, permitido)
+        self.assertFalse(gpc.excluido('otra@ejemplo.com'))
+
     def test_sin_aceptar_descarta_cookies_del_payload_pero_conserva_el_click(self):
         primero = _post(self.client, gclid='click-url', _fbp='fbp', _fbc='fbc', _ttp='ttp').json()
         lead = Lead.objects.get(pk=primero['id'])

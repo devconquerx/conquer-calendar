@@ -137,6 +137,10 @@ def push_pre_schedule(prellamada):
         'utm_form_variant': _trk('utm_form_variant'),
     }
 
+    from .gpc import excluido, quitar_identificadores
+    if excluido(prellamada.email):
+        payload['cqx_gpc'] = True
+        quitar_identificadores(payload)
     payload = {k: v for k, v in payload.items() if v is not None}
 
     start = time.time()

@@ -77,6 +77,9 @@ def push_schedule(reserva):
         'setter_pre_email': s.setter or None,
     }
 
+    from calendario.funnels.gpc import excluido
+    if excluido(reserva.email_invitado):
+        payload['cqx_gpc'] = True
     payload = {k: v for k, v in payload.items() if v is not None}
 
     start = time.time()

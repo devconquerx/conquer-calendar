@@ -180,6 +180,9 @@ class ResolverView(View):
 
         nombre = respuestas.get('name', '') or respuestas.get('nombre', '')
         email = respuestas.get('email', '')
+        from . import gpc
+        if gpc.registrar(request, body, email):
+            gpc.quitar_identificadores(tracking)
         telefono = respuestas.get('phone', '') or respuestas.get('telefono', '')
         journey_id = _sanea_id(tracking.get('journey_id'))
         # uuid de cliente: clave de upsert (token). Se genera por montaje del
@@ -335,9 +338,13 @@ class ReservarView(View):
             schedule_event_id = str(uuid.uuid4())
         tracking_reserva = dict(prellamada.tracking or {})
         from calendario.leads.visitor_ip import event_ip
-        tracking_reserva['visitor_ip'] = event_ip(request, body) or None
+        from . import gpc
+        excluir = gpc.registrar(request, body, email)
+        if excluir:
+            gpc.quitar_identificadores(tracking_reserva)
+        tracking_reserva['visitor_ip'] = None if excluir else event_ip(request, body) or None
         from .consentimiento import permite_marketing
-        tracking_reserva['marketing_permitido'] = permite_marketing(request)
+        tracking_reserva['marketing_permitido'] = not excluir and permite_marketing(request)
         tracking_reserva['event_id'] = schedule_event_id
 
         # Reemplazo del duplicado: el front lo manda cuando el visitante acepta

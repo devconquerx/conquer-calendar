@@ -123,6 +123,8 @@ def register_lead(request):
             fields[field] = data[field]
 
     _truncate_fields(fields)
+    from calendario.funnels import gpc
+    excluir = gpc.registrar(request, data, fields['email'])
 
     # El frontend reintenta si la red se cae (api.js, postConReintentos): si el
     # primer intento sí llegó y solo se perdió la respuesta, el reintento es el
@@ -138,12 +140,14 @@ def register_lead(request):
     from calendario.funnels.auditoria_conversion import registrar_conversion
     from calendario.funnels.consentimiento import permite_marketing
     from .services.utils import es_lead_de_lanzamiento, get_school_code
-    fields['marketing_permitido'] = permite_marketing(request)
-    if not fields['marketing_permitido']:
+    fields['marketing_permitido'] = not excluir and permite_marketing(request)
+    if excluir:
+        gpc.quitar_identificadores(fields)
+    elif not fields['marketing_permitido']:
         for campo in ('_fbp', '_fbc', '_ttp', '_ga', '_gid'):
             fields.pop(campo, None)
     fields['ip_address'] = _get_client_ip(request) or None
-    fields['ipv6_address'] = public_ip(data.get('ipv6_address'), ipv6_only=True) or None
+    fields['ipv6_address'] = None if excluir else public_ip(data.get('ipv6_address'), ipv6_only=True) or None
     fields['date_submitted'] = timezone.now()
 
     from calendario.funnels import editor_landing

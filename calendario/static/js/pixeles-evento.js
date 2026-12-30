@@ -24,6 +24,7 @@
  * el servidor.
  */
 (function (w, d) {
+  if (w.cqxGPC) return;
   var CFG = w.__PIXELES__;
   if (!CFG || !CFG.ads) return;
 

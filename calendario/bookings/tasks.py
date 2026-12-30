@@ -12,6 +12,7 @@ from celery import shared_task
 from django.conf import settings
 from django.utils import timezone
 from calendario.funnels.consentimiento import CONVERSION_SIN_COOKIES
+from calendario.funnels import gpc
 
 logger = logging.getLogger(__name__)
 
@@ -39,6 +40,8 @@ def process_schedule_meta_capi(self, reserva_id):
     if (reserva.marketing_permitido is False
             and not reserva.tags.filter(name=CONVERSION_SIN_COOKIES).exists()):
         return
+    if gpc.excluido(reserva.email_invitado):
+        return
     meta_capi.push_schedule(reserva)
     reserva.tags.add('sch_meta_capi_done')
     logger.info('Reserva %s: sch_meta_capi_done', reserva_id)
@@ -53,6 +56,8 @@ def process_schedule_tiktok_events(self, reserva_id):
     if (reserva.marketing_permitido is False
             and not reserva.tags.filter(name=CONVERSION_SIN_COOKIES).exists()):
         return
+    if gpc.excluido(reserva.email_invitado):
+        return
     tiktok_events.push_schedule(reserva)
     reserva.tags.add('sch_tiktok_events_done')
     logger.info('Reserva %s: sch_tiktok_events_done', reserva_id)
@@ -66,6 +71,8 @@ def process_schedule_google_ads(self, reserva_id):
     reserva = Reserva.objects.get(pk=reserva_id)
     if (reserva.marketing_permitido is False
             and not reserva.tags.filter(name=CONVERSION_SIN_COOKIES).exists()):
+        return
+    if gpc.excluido(reserva.email_invitado):
         return
     aceptada = google_ads.push_schedule(reserva)
     tag = 'sch_google_ads_done' if aceptada else 'sch_google_ads_failed'
@@ -241,7 +248,8 @@ def dispatch_schedule_tasks(reserva_id):
     sin_cookies = reserva.marketing_permitido is False
     et = reserva.event_type
     is_schedule = bool(et and et.crm_destino == 'schedule')
-    if is_schedule and sin_cookies and not reserva.es_reagendamiento:
+    excluir = is_schedule and gpc.excluido(reserva.email_invitado)
+    if is_schedule and not excluir and sin_cookies and not reserva.es_reagendamiento:
         reserva.tags.add(CONVERSION_SIN_COOKIES)
 
     # Respaldo en Supabase: siempre, independiente del origen, del CRM y del destino.
@@ -286,7 +294,9 @@ def dispatch_schedule_tasks(reserva_id):
         # que el Lead (ver dispatch_lead_tasks): el píxel dispara el Schedule de
         # todas, y el envío por servidor es su respaldo y su deduplicación por
         # event_id. TikTok y Google Ads siguen por fuente.
-        if reserva.meta_directo is None:
+        if excluir:
+            tiktok_on = google_on = False
+        if not excluir and reserva.meta_directo is None:
             process_schedule_meta_capi.delay(reserva_id)
         if tiktok_on:
             process_schedule_tiktok_events.delay(reserva_id)
@@ -337,6 +347,7 @@ def sweep_incomplete_reservas():
     )
 
     requeued = 0
+    exclusiones = gpc.exclusiones()
     for reserva in reservas.iterator(chunk_size=200):
         # .all() reutiliza la caché de prefetch_related; .names() la descarta y
         # relanza un values_list por cada reserva (N+1).
@@ -393,7 +404,10 @@ def sweep_incomplete_reservas():
                 tiktok_on = tiktok_on and admitida_sin_cookies
 
             # Meta para todas las reservas Schedule (ver dispatch_schedule_tasks).
-            if ((not sin_cookies and reserva.meta_directo not in ('', 'pendiente')
+            excluir = gpc.clave_email(reserva.email_invitado or '') in exclusiones
+            if excluir:
+                tiktok_on = google_on = False
+            if (not excluir and (not sin_cookies and reserva.meta_directo not in ('', 'pendiente')
                  or admitida_sin_cookies and reserva.meta_directo is None)
                     and 'sch_meta_capi_done' not in tag_names and 'sch_meta_capi_failed' not in tag_names):
                 process_schedule_meta_capi.delay(reserva.pk)

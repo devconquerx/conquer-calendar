@@ -1,5 +1,6 @@
 /* Transporte web sin HTTP cookies ni SDK publicitario. */
 (function (w) {
+  if (w.cqxGPC || w.navigator?.globalPrivacyControl === true) return;
   var enviados = new Set();
   var formatoId = /^(?:[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}|[0-9a-f]{32}|[0-9]{13}_[a-z0-9]{1,6})$/i;
   var clavesAtribucion = [

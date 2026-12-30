@@ -5,6 +5,11 @@ from django.db import models
 from taggit.managers import TaggableManager
 
 
+class ExclusionGPC(models.Model):
+    clave = models.CharField(primary_key=True, max_length=64)
+    creada = models.DateTimeField(auto_now_add=True)
+
+
 class FunnelForm(models.Model):
     """Un formulario de prellamada por escuela+región.
 

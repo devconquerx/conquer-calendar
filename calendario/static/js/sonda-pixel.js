@@ -11,6 +11,7 @@
  * página y nunca bloquea nada. Si algo falla, no se mide y ya.
  */
 (function (w, d) {
+  if (w.cqxGPC) return;
   try {
     if (!w.navigator || !w.navigator.sendBeacon || !w.performance) return;
     // El búfer de Resource Timing es de 250 entradas por defecto; la landing

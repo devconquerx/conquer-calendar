@@ -54,7 +54,7 @@
 {% endif %}
 {% if pixel_sin_cookies %}
 {{ pixel_sin_cookies|safe }}
-  w.cqxPageViewTikTokSinCookies('{{ gtm.tiktok_pixel|escapejs }}', '{{ gtm.escuela|escapejs }}');
+  if (!w.cqxGPC) w.cqxPageViewTikTokSinCookies('{{ gtm.tiktok_pixel|escapejs }}', '{{ gtm.escuela|escapejs }}');
 {% endif %}
 
 {% if gtm.id %}
@@ -130,7 +130,7 @@
     if (d.getElementById('cqx-consent')) return;
 {% if gtm.id == 'GTM-MXTDVVBG' %}
     // La portada de Finance no trae snippet. En el resto, respetar el de la página.
-    if (w.location.pathname === '/' && !contenedorCargado && !cargadorPendiente) {
+    if (!w.cqxGPC && w.location.pathname === '/' && !contenedorCargado && !cargadorPendiente) {
       w.dataLayer.push({'gtm.start': Date.now(), event: 'gtm.js'});
       var loader = d.createElement('script');
       loader.async = true;

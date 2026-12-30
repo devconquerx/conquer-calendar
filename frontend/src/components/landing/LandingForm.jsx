@@ -321,19 +321,19 @@ export default function LandingForm({ program, region, formConfig, school, theme
     if (wasCorrected) body.original_email = originalEmail
     if (showWhatsappOptin) body.wants_whatsapp = wantsWhatsapp
 
-    // Fire-and-forget: crea el Lead en backend (dispara tareas Celery del lado lead)
-    registerLead(body)
-
-    // Dispara el evento Lead en todas las plataformas
-    const cookiesPixel = leerPixelCookies()
-    fireAllLead({
-      eventId, journeyId, region,
-      email: trimmedEmail,
-      phone: phoneData,
-      name: trimmedName,
-      schoolSlug: school?.slug,
-      fbp: cookiesPixel._fbp,
-      fbc: cookiesPixel._fbc,
+    // El servidor puede reconocer una exclusión previa. La navegación no espera al píxel.
+    Promise.resolve(registerLead(body)).then(() => {
+      if (window.cqxGPC) return
+      const cookiesPixel = leerPixelCookies()
+      fireAllLead({
+        eventId, journeyId, region,
+        email: trimmedEmail,
+        phone: phoneData,
+        name: trimmedName,
+        schoolSlug: school?.slug,
+        fbp: cookiesPixel._fbp,
+        fbc: cookiesPixel._fbc,
+      })
     })
 
     await new Promise((resolve) => setTimeout(resolve, 300))

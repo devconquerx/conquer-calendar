@@ -41,6 +41,8 @@ manual.
 import json
 from urllib.parse import unquote
 
+from . import gpc
+
 
 def _decision_guardada(request):
     cookie = request.COOKIES.get('cqx_consent')
@@ -57,6 +59,8 @@ def _decision_guardada(request):
 
 
 def permite_marketing(request):
+    if gpc.activo(request):
+        return False
     decision = _decision_guardada(request)
     if decision is not None:
         return decision.get('m') == 1
@@ -67,7 +71,9 @@ def estado_banner(request):
     """Estado al convertir, sin inferir un clic de los permisos implícitos antiguos."""
     explicito = _pide_permiso_previo(request)
     guardado = _decision_guardada(request)
-    if guardado is None or guardado.get('a') == 'navegar':
+    if gpc.activo(request):
+        decision = 'rechazado'
+    elif guardado is None or guardado.get('a') == 'navegar':
         decision = 'sin_decidir'
     elif guardado.get('m') == 0:
         decision = 'rechazado'
@@ -296,6 +302,7 @@ def contexto(request, escuela=None):
     m = marca(escuela)
     return {
         'aplica': aplica(request),
+        'gpc': gpc.activo(request),
         'marketing_permitido': permite_marketing(request),
         'modo': modo(request),
         'explicito': modo(request) == 'explicito',

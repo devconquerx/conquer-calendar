@@ -130,6 +130,7 @@ function fireGoogleWithoutCookies(school, event, eventId) {
 // ---------------------------------------------------------------------------
 
 export function pushToDataLayer(data) {
+  if (window.cqxGPC) return
   if (window.cqxMarketingPermitido === false) return
   window.dataLayer = window.dataLayer || []
   window.dataLayer.push(data)
@@ -162,6 +163,7 @@ const firedLeads = new Set()
  * mismo evento Lead que manda el SDK. Idempotente por escuela y evento.
  */
 export function fireAllLead({ eventId, journeyId, email, phone, name, schoolSlug, fbp, fbc, region }) {
+  if (window.cqxGPC) return
   const key = `cqx_sent_lead:${normalizeSchool(schoolSlug)}:${eventId || journeyId}`
   if (firedLeads.has(key)) return
   try {
@@ -203,6 +205,7 @@ export function fireAllLead({ eventId, journeyId, email, phone, name, schoolSlug
  * GTM envía Meta/GA4/Google; el SDK de TikTok recibe el ID de la cita.
  */
 export function fireAllSchedule({ eventId, journeyId, schoolSlug, calendlyEventUuid, scheduleEventId, email, name, phone, region, value = metaValue(region, true) }) {
+  if (window.cqxGPC) return
   if (window.cqxMarketingPermitido === false) {
     fireGoogleWithoutCookies(schoolSlug, 'schedule', scheduleEventId || eventId)
     // Para una navegación inmediata, el llamador puede esperar hasta que el

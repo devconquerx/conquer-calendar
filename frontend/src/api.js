@@ -1,6 +1,18 @@
 import * as Sentry from '@sentry/react'
 import { apiUrl, apiUrlMismoDominio } from './lib/apiBase'
 
+function conPrivacidad(datos) {
+  return window.cqxGPC ? { ...datos, cqx_gpc: true } : datos
+}
+
+function aplicarExclusion(res) {
+  if (res?.headers?.get?.('X-CQX-GPC') === '1') {
+    window.cqxGPC = true
+    window.cqxMarketingPermitido = false
+  }
+  return res
+}
+
 function getCsrf() {
   return document.getElementById('funnel-root')?.dataset?.csrf || ''
 }
@@ -29,7 +41,7 @@ function postConReintentos(url, cuerpo, accion) {
     console.error(`[API] Error en ${accion}:`, err)
     Sentry.captureException(err, { tags: { action: accion }, extra: { intentos: intento + 1 } })
   })
-  return enviar(0)
+  return enviar(0).then(aplicarExclusion)
 }
 
 export async function fetchConfig(slug) {
@@ -45,10 +57,10 @@ export async function postResolver(slug, respuestas, tracking = {}) {
       'Content-Type': 'application/json',
       'X-CSRFToken': getCsrf(),
     },
-    body: JSON.stringify({ respuestas, tracking }),
+    body: JSON.stringify(conPrivacidad({ respuestas, tracking })),
   })
   if (!res.ok) throw new Error('Error al procesar las respuestas')
-  return res.json()
+  return aplicarExclusion(res).json()
 }
 
 /**
@@ -59,7 +71,7 @@ export async function postResolver(slug, respuestas, tracking = {}) {
  */
 export function sendPreSchedule(slug, respuestas, tracking = {}) {
   return postConReintentos(apiUrl(`/f/api/${slug}/resolver/`),
-    JSON.stringify({ respuestas, tracking, final: false }), 'sendPreSchedule')
+    JSON.stringify(conPrivacidad({ respuestas, tracking, final: false })), 'sendPreSchedule')
 }
 
 export async function postReservar(slug, data) {
@@ -71,9 +83,9 @@ export async function postReservar(slug, data) {
       'Content-Type': 'application/json',
       'X-CSRFToken': getCsrf(),
     },
-    body: JSON.stringify(data),
+    body: JSON.stringify(conPrivacidad(data)),
   })
-  return res.json()
+  return aplicarExclusion(res).json()
 }
 
 /**
@@ -84,7 +96,7 @@ export async function postReservar(slug, data) {
 export function registerLead(payload) {
   // Por el dominio de la página (ver apiUrlMismoDominio): así el servidor ve la
   // IP real del visitante, IPv6 incluida, la misma que ve el píxel de Meta.
-  return postConReintentos(apiUrlMismoDominio('/f/api/lead/'), JSON.stringify(payload), 'registerLead')
+  return postConReintentos(apiUrlMismoDominio('/f/api/lead/'), JSON.stringify(conPrivacidad(payload)), 'registerLead')
 }
 
 /**

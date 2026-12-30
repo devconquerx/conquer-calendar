@@ -4,7 +4,14 @@
 {% block title %}Reserva confirmada — {% endblock %}
 
 {% block layout %}
-{% if schedule_pixel_url %}<img width="1" height="1" alt="" referrerpolicy="no-referrer" src="{{ schedule_pixel_url }}">{% endif %}
+{% if schedule_pixel_url %}<script data-pixel="{{ schedule_pixel_url }}">
+if (navigator.globalPrivacyControl !== true && !/(?:^|;\s*)cqx_gpc=1(?:;|$)/.test(document.cookie)) {
+  const pixel = new Image(1, 1);
+  pixel.referrerPolicy = 'no-referrer';
+  pixel.src = document.currentScript.dataset.pixel;
+}
+</script>
+<noscript><img width="1" height="1" alt="" referrerpolicy="no-referrer" src="{{ schedule_pixel_url }}"></noscript>{% endif %}
 {% if schedule_pixel_sin_cookies %}
   {{ schedule_pixel_sin_cookies|json_script:"cqx-schedule-pixel-sin-cookies" }}
   <script src="{% static 'js/pixel-sin-cookies.js' %}" defer></script>

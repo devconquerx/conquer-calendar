@@ -114,6 +114,10 @@ def push_lead(lead):
         'is_proxy': lead.is_proxy,
     }
 
+    from calendario.funnels.gpc import excluido, quitar_identificadores
+    if excluido(lead.email):
+        payload.update(cqx_gpc=True, marketing_permitido=False)
+        quitar_identificadores(payload)
     payload = {k: v for k, v in payload.items() if v is not None}
 
     start = time.time()
