@@ -344,6 +344,50 @@
                             {% endif %}
                         </div>
                     </div>
+                    <div class="mt-6 border-top pt-5">
+                        <input type="hidden" name="{{ form.ampliar_disponibilidad.html_name }}_presente" value="1">
+                        <div class="form-check form-switch form-check-custom form-check-solid mb-3">
+                            <input class="form-check-input" type="checkbox" id="id_ampliar_disponibilidad"
+                                   name="{{ form.ampliar_disponibilidad.html_name }}"
+                                   {% if form.ampliar_disponibilidad.value %}checked{% endif %}>
+                            <label class="form-check-label fw-semibold" for="id_ampliar_disponibilidad">
+                                Abrir más días si queda poca disponibilidad
+                            </label>
+                        </div>
+                        <div class="text-muted fs-8 mb-4">
+                            Solo en días rodantes. Se cuentan los horarios distintos que puede elegir el cliente
+                            en el rango normal, no las plazas de cada organizador. La ampliación no se repite
+                            aunque los días añadidos no tengan huecos.
+                        </div>
+                        <div class="row g-4">
+                            <div class="col-sm-6">
+                                <label class="form-label fs-7" for="id_ampliacion_umbral_slots">Cuando queden estos slots o menos</label>
+                                <input type="number" min="0" step="1" id="id_ampliacion_umbral_slots"
+                                       name="{{ form.ampliacion_umbral_slots.html_name }}"
+                                       class="form-control{% if form.ampliacion_umbral_slots.errors %} is-invalid{% endif %}"
+                                       value="{{ form.ampliacion_umbral_slots.value|default_if_none:0 }}">
+                                {% if form.ampliacion_umbral_slots.errors %}
+                                <div class="invalid-feedback">{{ form.ampliacion_umbral_slots.errors|join:", " }}</div>
+                                {% endif %}
+                            </div>
+                            <div class="col-sm-6">
+                                <label class="form-label fs-7" for="id_ampliacion_dias">Abrir estos días adicionales</label>
+                                <input type="number" min="1" max="365" step="1" id="id_ampliacion_dias"
+                                       name="{{ form.ampliacion_dias.html_name }}"
+                                       class="form-control{% if form.ampliacion_dias.errors %} is-invalid{% endif %}"
+                                       value="{{ form.ampliacion_dias.value|default_if_none:3 }}">
+                                {% if form.ampliacion_dias.errors %}
+                                <div class="invalid-feedback">{{ form.ampliacion_dias.errors|join:", " }}</div>
+                                {% endif %}
+                            </div>
+                        </div>
+                        <div class="text-muted fs-8 mt-3">
+                            Ejemplo: rango normal de 3 días, umbral de 10 slots y ampliación de 3 días.
+                            Si quedan 10 horarios o menos, se muestran los próximos 6 días.
+                            No cambia el rango guardado; si vuelve a haber más de 10, se muestra el rango normal.
+                            Con fechas fijas nunca se amplía la fecha final.
+                        </div>
+                    </div>
                 </div>
             </div>
             <!--end::Tiempos-->
@@ -929,6 +973,7 @@ por debajo de la cabecera. Sus inputs no llevan name, así que no se envían.
 {% endif %}
 <!--end::Modal prioridad round-robin-->
 
+<script src="{% static 'admin/js/ampliacion_disponibilidad.js' %}"></script>
 <script>
 // Los dos mecanismos son excluyentes; deshabilitar no borra el texto guardado.
 (function () {
