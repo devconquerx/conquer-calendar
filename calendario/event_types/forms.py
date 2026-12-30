@@ -99,6 +99,7 @@ class EventTypeForm(forms.ModelForm):
             'incremento_inicio_minutos',
             'buffer_antes_minutos', 'buffer_despues_minutos',
             'aviso_minimo_minutos', 'aviso_maximo_dias',
+            'ampliar_disponibilidad', 'ampliacion_umbral_slots', 'ampliacion_dias',
             'rango_fecha_inicio', 'rango_fecha_fin', 'activo', 'acceso',
             'crm_destino', 'registrar_en_academia', 'academia_lms_id',
             'unico_por_invitado', 'limite_reservas', 'limite_reservas_dias', 'limite_cancelacion_horas',
@@ -139,6 +140,8 @@ class EventTypeForm(forms.ModelForm):
     def __init__(self, *args, **kwargs):
         user = kwargs.pop('user', None)
         super().__init__(*args, **kwargs)
+        self.fields['ampliacion_umbral_slots'].required = False
+        self.fields['ampliacion_dias'].required = False
         campo_doble = self.add_prefix('permite_doble_reserva')
         configura_doble = campo_doble in self.data or f'{campo_doble}_presente' in self.data
         self._doble_reserva = (
@@ -172,6 +175,20 @@ class EventTypeForm(forms.ModelForm):
                     .filter(event_type=self.instance)
                     .values_list('host_id', flat=True)
                 )
+
+    def clean_ampliar_disponibilidad(self):
+        campo = self.add_prefix('ampliar_disponibilidad')
+        if campo not in self.data and f'{campo}_presente' not in self.data:
+            return self.instance.ampliar_disponibilidad
+        return self.cleaned_data['ampliar_disponibilidad']
+
+    def clean_ampliacion_umbral_slots(self):
+        valor = self.cleaned_data.get('ampliacion_umbral_slots')
+        return self.instance.ampliacion_umbral_slots if valor is None else valor
+
+    def clean_ampliacion_dias(self):
+        valor = self.cleaned_data.get('ampliacion_dias')
+        return self.instance.ampliacion_dias if valor is None else valor
 
     def clean_permite_doble_reserva(self):
         return self._doble_reserva
