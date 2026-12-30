@@ -1,6 +1,7 @@
 import logging
 import math
 import random
+from copy import copy
 from collections import Counter, defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
@@ -439,6 +440,13 @@ def calcular_slots(event_type, fecha_desde, fecha_hasta):
     Devuelve la unión de slots disponibles entre todos los hosts del pool del event_type.
     Las llamadas freeBusy son IO-bound; las paralelizamos por host.
     """
+    if (event_type.ampliar_disponibilidad and event_type.rango_tipo == EventType.RANGO_ROLLING
+            and not hasattr(event_type, '_ampliacion_disponibilidad_aplica')):
+        # La decisión es compartida por todos los organizadores de esta consulta.
+        # La copia evita dejar una decisión caducada en una instancia reutilizada.
+        consulta = copy(event_type)
+        consulta._ampliacion_disponibilidad_aplica = debe_ampliar_disponibilidad(event_type)
+        event_type = consulta
     hosts = _obtener_hosts_pool(event_type)
     if not hosts:
         return []
@@ -465,6 +473,51 @@ def calcular_slots(event_type, fecha_desde, fecha_hasta):
 
 
 _SLOTS_TTL = 45
+
+
+def debe_ampliar_disponibilidad(event_type, usar_cache=True):
+    """Evalúa solo el rango normal. Nunca encadena ampliaciones ni guarda días nuevos."""
+    if not event_type.ampliar_disponibilidad or event_type.rango_tipo != EventType.RANGO_ROLLING:
+        return False
+    if hasattr(event_type, '_ampliacion_disponibilidad_aplica'):
+        return event_type._ampliacion_disponibilidad_aplica
+
+    # La decisión usa la zona del creador y es igual para todos los visitantes.
+    zona = ZoneInfo(event_type.host.timezone)
+    hoy = timezone.now().astimezone(zona).date()
+    gen = cache.get(f'slots_gen:{event_type.pk}', default=0)
+    clave = (
+        f'ampliacion:{event_type.pk}:{gen}:{hoy}:'
+        f'{event_type.aviso_maximo_dias}:{event_type.ampliacion_umbral_slots}:'
+        f'{event_type.ampliacion_dias}'
+    )
+    if usar_cache:
+        decision = cache.get(clave)
+        if decision is not None:
+            return decision
+
+    base = copy(event_type)
+    base.ampliar_disponibilidad = False
+    ultimo = hoy + timedelta(days=base.aviso_maximo_dias)
+    desde = hoy
+    slots = set()
+    # El cálculo por organizador limita cada consulta a 60 días. Los tramos
+    # permiten contar todo el rango configurado sin alterar ese límite.
+    while desde <= ultimo:
+        hasta = min(ultimo, desde + timedelta(days=MAX_VENTANA_DIAS))
+        slots.update(
+            slot for slot in calcular_slots(base, desde, hasta)
+            if hoy <= slot.astimezone(zona).date() <= ultimo
+        )
+        if len(slots) > event_type.ampliacion_umbral_slots:
+            decision = False
+            break
+        desde = hasta + timedelta(days=1)
+    else:
+        decision = True
+    if usar_cache:
+        cache.set(clave, decision, timeout=_SLOTS_TTL)
+    return decision
 
 
 def invalidar_slots(event_type_id):
@@ -1115,6 +1168,9 @@ def crear_reserva(event_type, inicio_utc, nombre_invitado, email_invitado,
         if dia in et.dias_bloqueados:
             raise SlotNoDisponibleError("Ese slot ya no está disponible.")
 
+        if et.ampliar_disponibilidad and et.rango_tipo == EventType.RANGO_ROLLING:
+            # Confirmar no puede depender de una decisión cacheada de la página.
+            et._ampliacion_disponibilidad_aplica = debe_ampliar_disponibilidad(et, usar_cache=False)
         candidatos = _candidatos_para_slot(et, inicio_utc)
         if not candidatos:
             raise SlotNoDisponibleError("Ese slot ya no está disponible.")
