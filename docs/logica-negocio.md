@@ -53,6 +53,34 @@ Para cada día en el rango [fecha_desde, fecha_hasta]:
       → slot disponible
 ```
 
+## Ampliación automática por pocos slots
+
+En cada tipo de evento se puede activar **«Abrir más días si queda poca
+disponibilidad»**, con un umbral de slots (cero incluido) y un número de días
+adicionales. Por defecto está desactivado y no cambia los eventos existentes.
+
+Se cuentan los horarios distintos que el cliente puede elegir en el rango normal:
+la misma hora de dos organizadores cuenta una vez. Se respetan los ocupados, las
+reservas, el aviso mínimo, los días bloqueados, las prioridades del equipo y los
+cupos del evento. El conteo usa la zona horaria del creador y es común a todos los
+visitantes.
+
+Si quedan **tantos slots como el umbral o menos**, la ventana normal se amplía
+solo con los días configurados. Por ejemplo, 3 días normales más 3 adicionales
+abren hasta hoy + 6, incluyendo el último día completo. No se repite la ampliación
+ni se busca un mínimo de slots en los días añadidos. Nunca cambia el rango guardado;
+si vuelve a haber más slots que el umbral, se muestra de nuevo el rango normal.
+
+Solo se aplica a los rangos de días rodantes. Una fecha final fija nunca se alarga.
+El rango normal más la ampliación no puede superar 365 días. Al desactivar la
+opción se conservan el umbral y los días para poder reutilizarlos.
+
+La decisión de visualización se cachea 45 segundos con la generación de los slots.
+Al confirmar una reserva se vuelve a contar sin usar esa caché, de modo que no se
+acepten días ampliados si ya no se cumple la condición. La ampliación está
+centralizada en `EventType.ventana_reservas`, compartida por el calendario HTML,
+los endpoints JSON, los funnels y las comprobaciones del servicio de reservas.
+
 ## Doble reserva: migración gradual
 
 Cada tipo de evento tiene dos mecanismos excluyentes:
