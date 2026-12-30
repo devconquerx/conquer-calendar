@@ -14,12 +14,22 @@ class EventTypeAdminForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        self.fields['ampliacion_umbral_slots'].required = False
+        self.fields['ampliacion_dias'].required = False
         campo = self.add_prefix('permite_doble_reserva')
         doble = (
             self.fields['permite_doble_reserva'].clean(self.data.get(campo))
             if self.is_bound else self.instance.permite_doble_reserva
         )
         self.fields['gcal_palabras_ignorar'].disabled = doble
+
+    def clean_ampliacion_umbral_slots(self):
+        valor = self.cleaned_data.get('ampliacion_umbral_slots')
+        return self.instance.ampliacion_umbral_slots if valor is None else valor
+
+    def clean_ampliacion_dias(self):
+        valor = self.cleaned_data.get('ampliacion_dias')
+        return self.instance.ampliacion_dias if valor is None else valor
 
 
 @admin.register(EventType)
@@ -31,7 +41,9 @@ class EventTypeAdmin(admin.ModelAdmin):
     readonly_fields = ('id',)
     fields = ('id', 'host', 'nombre', 'nombre_publico', 'slug', 'slug_equipo', 'descripcion', 'duracion_minutos',
               'buffer_antes_minutos', 'buffer_despues_minutos', 'aviso_minimo_minutos',
-              'aviso_maximo_dias', 'precio', 'activo', 'crm_destino',
+              'aviso_maximo_dias',
+              'ampliar_disponibilidad', 'ampliacion_umbral_slots', 'ampliacion_dias',
+              'precio', 'activo', 'crm_destino',
               'registrar_en_academia', 'academia_lms_id',
               'unico_por_invitado', 'limite_reservas', 'limite_reservas_dias', 'limite_cancelacion_horas',
               'limite_evento', 'limite_evento_dias', 'fechas_bloqueadas',
@@ -58,7 +70,10 @@ class EventTypeAdmin(admin.ModelAdmin):
         self.message_user(request, f'{n} tipo(s) de evento dejan de registrarse en la academia.')
 
     class Media:
-        js = ('admin/js/confirmacion_toggle.js', 'admin/js/doble_reserva.js')
+        js = (
+            'admin/js/confirmacion_toggle.js', 'admin/js/doble_reserva.js',
+            'admin/js/ampliacion_disponibilidad.js',
+        )
 
 
 @admin.register(EventTypeXHost)
