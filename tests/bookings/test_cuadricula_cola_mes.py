@@ -12,14 +12,18 @@ Marzo de 2027 es el mes de prueba porque empieza en lunes y tiene 31 días: la
 cuadrícula queda de 5 filas exactas y la cola es del 1 al 4 de abril (jueves,
 viernes, sábado y domingo).
 """
-from datetime import date, datetime, time
+import calendar
+from datetime import date, datetime, time, timedelta
 from unittest.mock import patch
 from zoneinfo import ZoneInfo
 
-from django.test import TestCase
+from django.test import SimpleTestCase, TestCase
 from django.urls import reverse
 
 from calendario.availability.models import BloqueHorarioSemanal
+from calendario.bookings.views_public import (
+    _build_calendar_ctx, _calcular_slots_mes_json, _semanas_calendario,
+)
 from tests.factories import crear_disponibilidad, crear_event_type, crear_host
 
 PATCH_BUSY = 'calendario.bookings.services.obtener_busy_intervalos'
@@ -28,6 +32,50 @@ TZ = ZoneInfo('Europe/Madrid')
 # Un miércoles de marzo de 2027, para que la ventana rodante por defecto
 # (60 días) cubra de sobra la cola de abril.
 AHORA = datetime.combine(date(2027, 3, 10), time(9, 0), tzinfo=TZ)
+
+
+class SemanaExtraFinAnioTest(SimpleTestCase):
+
+    def test_solo_diciembre_anade_una_semana_cada_anio(self):
+        for year in range(2026, 2041):
+            for month in range(1, 13):
+                with self.subTest(year=year, month=month):
+                    mes = date(year, month, 1)
+                    normales = calendar.Calendar(firstweekday=0).monthdatescalendar(year, month)
+                    semanas = _semanas_calendario(mes)
+                    self.assertEqual(len(semanas), len(normales) + (month == 12))
+                    self.assertEqual(semanas[:len(normales)], normales)
+                    if month == 12:
+                        self.assertEqual(semanas[-1], [
+                            normales[-1][-1] + timedelta(days=i) for i in range(1, 8)
+                        ])
+
+    @patch('calendario.bookings.views_public.calcular_slots_cacheado')
+    def test_contexto_y_json_incluyen_slots_de_la_semana_extra(self, calcular):
+        calcular.return_value = [datetime(2027, 1, 8, 9, tzinfo=TZ)]
+        args = (object(), TZ, date(2026, 12, 28))
+        contexto = _build_calendar_ctx(
+            *args, date(2026, 12, 1), date(2027, 1, 31), None)
+        ultima = contexto['cal_semanas'][-1]
+        self.assertEqual(ultima[0]['fecha'], date(2027, 1, 4))
+        self.assertEqual(ultima[-1]['fecha'], date(2027, 1, 10))
+        self.assertTrue(ultima[4]['clickable'])
+        self.assertTrue(ultima[4]['es_cola'])
+        datos = _calcular_slots_mes_json(
+            *args, date(2027, 1, 31), '2026-12')
+        self.assertEqual(datos['dias']['2027-01-08'], ['09:00'])
+        self.assertEqual(len(datos['slots_utc']['2027-01-08']), 1)
+        self.assertEqual(calcular.call_args_list[0], calcular.call_args_list[1])
+
+    @patch('calendario.bookings.views_public.calcular_slots_cacheado', return_value=[])
+    def test_semana_extra_visible_fuera_de_la_ventana(self, calcular):
+        contexto = _build_calendar_ctx(
+            object(), TZ, date(2026, 12, 28), date(2026, 12, 1),
+            date(2026, 12, 31), None)
+        for dia in contexto['cal_semanas'][-1]:
+            self.assertTrue(dia['es_cola'])
+            self.assertFalse(dia['clickable'])
+        self.assertEqual(calcular.call_args.args[2], date(2027, 1, 1))
 
 
 class _DatetimeFijo(datetime):

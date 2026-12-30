@@ -86,4 +86,30 @@ describe('cola de la cuadrícula del calendario del funnel', () => {
       expect(dias.find(e => e.textContent.trim() === dia).className).toContain('out')
     }
   })
+
+  it.each([
+    [2026, 6, ['4', '5', '6', '7', '8', '9', '10']],
+    [2027, 6, ['3', '4', '5', '6', '7', '8', '9']],
+    [2028, 6, ['1', '2', '3', '4', '5', '6', '7']],
+    [2029, 7, ['7', '8', '9', '10', '11', '12', '13']],
+  ])('diciembre de %i añade una semana completa de enero', async (year, filas, esperados) => {
+    vi.setSystemTime(new Date(`${year}-12-28T09:00:00`))
+    const fecha = `${year + 1}-01-${esperados[0].padStart(2, '0')}`
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve({
+      json: () => Promise.resolve({
+        ...MARZO,
+        mes: `${year}-12-01`,
+        max_fecha: `${year + 1}-01-31`,
+        dias: { [fecha]: ['09:00'] },
+      }),
+    })))
+    const { container } = montar()
+    await waitFor(() => expect(container.querySelector('.bk-day')).toBeTruthy())
+    const semanas = [...container.querySelectorAll('tbody tr')]
+    expect(semanas).toHaveLength(filas)
+    const dias = [...semanas.at(-1).querySelectorAll('.bk-day')]
+    expect(dias.map(el => el.textContent.trim())).toEqual(esperados)
+    expect(dias[0].className).toContain('avail')
+    expect(dias[1].className).not.toContain('out')
+  })
 })

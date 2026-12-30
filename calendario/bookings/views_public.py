@@ -196,6 +196,16 @@ def _primer_mes_con_slots(event_type, tz_visitante, min_fecha, max_fecha, mes_ba
     return mes_base
 
 
+def _semanas_calendario(mes_base):
+    """Completa el mes y, solo en diciembre, añade otra semana de enero."""
+    semanas = cal_module.Calendar(firstweekday=0).monthdatescalendar(
+        mes_base.year, mes_base.month)
+    if mes_base.month == 12:
+        ultimo = semanas[-1][-1]
+        semanas.append([ultimo + timedelta(days=i) for i in range(1, 8)])
+    return semanas
+
+
 def _build_calendar_ctx(event_type, tz_visitante, min_fecha, mes_base, max_fecha, fecha_sel,
                         auto_avanzar=False, hoy_local=None):
     """Construye el contexto de calendario (grid + días con slots) para el template.
@@ -219,8 +229,7 @@ def _build_calendar_ctx(event_type, tz_visitante, min_fecha, mes_base, max_fecha
     # Grid (semanas con lunes primero). La última fila se completa con los
     # primeros días del mes siguiente, que también son reservables: así los
     # últimos días del mes no obligan al visitante a pasar de mes.
-    cal_obj = cal_module.Calendar(firstweekday=0)
-    semanas = cal_obj.monthdatescalendar(mes_base.year, mes_base.month)
+    semanas = _semanas_calendario(mes_base)
     fin_grid = semanas[-1][-1]
     fin_mes = _siguiente_mes(mes_base) - timedelta(days=1)
 
@@ -287,8 +296,7 @@ def _calcular_slots_mes_json(event_type, tz_visitante, min_fecha, max_fecha, mes
 
     # Hasta el final de la cuadrícula, no del mes: la última fila incluye los
     # primeros días del mes siguiente y también deben traer sus slots.
-    fin_grid = cal_module.Calendar(firstweekday=0).monthdatescalendar(
-        mes_base.year, mes_base.month)[-1][-1]
+    fin_grid = _semanas_calendario(mes_base)[-1][-1]
     desde = max(mes_base, min_fecha)
     hasta = min(fin_grid, max_fecha)
 

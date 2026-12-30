@@ -149,7 +149,8 @@ export default function Calendar({ hostSlug, eventTypeSlug, eventoInfo, onSlotSe
     const firstDow = new Date(Date.UTC(year, month - 1, 1)).getUTCDay()
     const leadDays = firstDow === 0 ? 6 : firstDow - 1
     const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate()
-    const numRows = Math.ceil((leadDays + daysInMonth) / 7)
+    // Diciembre añade una semana de enero para facilitar las reservas de fin de año.
+    const numRows = Math.ceil((leadDays + daysInMonth) / 7) + (month === 12 ? 1 : 0)
     const cur = new Date(Date.UTC(year, month - 1, 1 - leadDays))
     // La última fila se completa con los primeros días del mes siguiente, que
     // también son reservables: a final de mes ya no hay que pasar de mes para
